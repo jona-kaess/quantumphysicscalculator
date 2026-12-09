@@ -8,7 +8,7 @@
     <link rel="apple-touch-icon" href="assets/icon-192.png?v=b305228dadb6">
     <link rel="icon" type="image/svg+xml" href="assets/logo.svg?v=9d0ec5530336">
     <title>Quantum Physics Calculator</title>
-    <link rel="stylesheet" href="assets/css/styles.css?v=b65f8939f8d6">
+    <link rel="stylesheet" href="assets/css/styles.css?v=cf7e80cfb593">
     <link rel="stylesheet" href="assets/vendor/mathlive/mathlive-fonts.css?v=f86deebd3c9f">
     <script>
         window.MathJax = {
@@ -35,7 +35,19 @@
         <div class="composer">
             <div class="expression-heading">
                 <label for="math-expression">EXPRESSION</label>
-                <div><button type="button" id="expand-expression" class="quiet-button" aria-expanded="false">Expand</button><button type="button" id="clear-expression" class="quiet-button" hidden>Clear</button><button type="button" id="finish-editing" class="quiet-button" hidden>Done</button></div>
+                <div id="expression-history" class="history-actions" role="group" aria-label="Expression history" hidden>
+                    <button type="button" id="undo-expression" class="quiet-button history-button" aria-label="Undo expression edit" title="Undo" disabled>
+                        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19 12H5m6-6-6 6 6 6"/></svg>
+                    </button>
+                    <button type="button" id="redo-expression" class="quiet-button history-button" aria-label="Redo expression edit" title="Redo" disabled>
+                        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+                    </button>
+                </div>
+                <div class="expression-actions">
+                    <button type="button" id="expand-expression" class="quiet-button" aria-expanded="false">Expand</button>
+                    <button type="button" id="clear-expression" class="quiet-button" hidden>Clear</button>
+                    <button type="button" id="finish-editing" class="quiet-button" hidden>Done</button>
+                </div>
             </div>
             <div class="expression-input-layer">
                 <math-field id="math-expression" aria-label="Expression" aria-describedby="input-help" math-virtual-keyboard-policy="auto" placeholder="hbar × 10 GHz" hidden></math-field>
@@ -106,10 +118,10 @@ hbar * 10 GHz" aria-describedby="input-help" aria-autocomplete="list" aria-contr
 </dialog>
 <script src="assets/js/scipy-constants.js?v=fd4097f595e2" defer></script>
 <script src="assets/vendor/mathlive/mathlive.min.js?v=9967efce1bf9" defer></script>
-<script src="assets/js/physics-engine.js?v=b838838ac88b" defer></script>
+<script src="assets/js/physics-engine.js?v=69395e2ecdb2" defer></script>
 <script src="assets/js/settings.js?v=818ccee8f21a" defer></script>
-<script src="assets/js/math-editor.js?v=3da74b1716d9" defer></script>
-<script src="assets/js/calculator.js?v=9b3bf069e136" defer></script>
+<script src="assets/js/math-editor.js?v=fd77d45429ca" defer></script>
+<script src="assets/js/calculator.js?v=852e6a94d360" defer></script>
 <script src="assets/js/pwa.js?v=99545cea69c7" defer></script>
 
 </body>

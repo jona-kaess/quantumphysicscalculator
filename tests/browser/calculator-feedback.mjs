@@ -21,6 +21,12 @@ async function key(key,code,text=key) {
     await call('Input.dispatchKeyEvent',{type:'keyUp',key,code});
     await pause(35);
 }
+async function history(redo=false,code='KeyZ') {
+    const key=redo?'Z':'z',modifiers=redo?10:2;
+    await call('Input.dispatchKeyEvent',{type:'keyDown',key,code,modifiers,windowsVirtualKeyCode:90});
+    await call('Input.dispatchKeyEvent',{type:'keyUp',key,code,modifiers,windowsVirtualKeyCode:90});
+    await pause(100);
+}
 async function type(text) {
     assert.equal(await evaluate("document.getElementById('math-expression').hasFocus()"),true,'Editor must hold keyboard focus before typing');
     for(const char of text) {
@@ -48,16 +54,18 @@ async function geometry(label) {
     assert.deepEqual(failures,[],label+' layout');
 }
 await call('Page.bringToFront');await call('Runtime.enable');await call('Page.enable');
-let savedSettings;
+let savedSettings,savedCalculations;
 try {
     await call('Page.navigate',{url:origin+'?feedback-test='+Date.now()});await ready();
     savedSettings=await evaluate("localStorage.getItem('physics-calculator-settings-v1')");
+    savedCalculations=await evaluate("localStorage.getItem('physics-calculator-saved-v1')");
     await evaluate("localStorage.removeItem('physics-calculator-settings-v1')");await call('Page.reload',{ignoreCache:true});await ready();
-    const formats=port!=='9333'?[['phone',null,null,true]]:[['laptop',1440,900,false],['tablet',820,1180,true],['tablet-landscape',1180,820,true],['phone-small',360,740,true]];
+    const formats=port!=='9333'?[['phone',null,null,true]]:[['laptop',1440,900,false],['tablet',820,1180,true],['tablet-landscape',1180,820,true],['phone-small',320,740,true]];
     for(const [name,width,height,touch] of formats.filter(([name])=>!process.env.TEST_FORMATS || process.env.TEST_FORMATS.split(',').includes(name))) {
         touchTyping=touch;
         if(width) {await call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:touch});await call('Emulation.setTouchEmulationEnabled',{enabled:touch,maxTouchPoints:touch?5:1});}
         await call('Page.reload',{ignoreCache:true});await ready();
+        assert.ok(await evaluate("document.getElementById('undo-expression').disabled && document.getElementById('redo-expression').disabled"));
         await clear();await type('hbar 5');let s=await state();assert.equal(s.error,'',JSON.stringify(s));assert.match(s.value,/hbar\s+5/);assert.match(s.latex,/qpcC/);
         console.log('PASS '+name+' typed hbar followed by number');
         for(const expression of ['1 T','1T','1GHz']) {await clear();await type(expression);s=await state();assert.equal(s.error,'',JSON.stringify(s));assert.match(s.latex,/qpcU/,'Typed units use the same math symbols as suggestions');}
@@ -100,6 +108,49 @@ try {
         assert.equal(await evaluate("PhysicsEngine.evaluate(document.getElementById('expression').value).value"),15.5e9);
         console.log('PASS '+name+' numerator capture, denominator caret, selected symbols and long expressions');
 
+        await clear();await type('12/');
+        await history(false,'KeyY'); // The Z key on a German QWERTZ layout.
+        assert.equal((await state()).value,'12');
+        await history(true,'KeyY');assert.equal((await state()).incomplete,'true');
+        await type('4');assert.equal((await state()).result,'3');
+        await history();assert.equal((await state()).incomplete,'true');
+        await type('3');await history(true);assert.equal((await state()).result,'4');
+        await clear();await type('hbar');const normalized=(await state()).latex;
+        await history();assert.notEqual((await state()).value,'hbar');
+        await history(true);assert.equal((await state()).latex,normalized);
+        await click('#clear-expression');assert.equal((await state()).value,'');
+        await click('#undo-expression');assert.equal((await state()).latex,normalized);
+        await click('#redo-expression');assert.equal((await state()).value,'');
+        assert.ok(await evaluate("document.getElementById('redo-expression').disabled"));
+        console.log('PASS '+name+' undo/redo shortcuts and buttons, QWERTZ, fractions and clear');
+
+        await evaluate(`(()=>{const input=document.getElementById('expression');
+            input.value='2 cm^-3 eq (cm)^((-3))';
+            input.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+        await click('#save-calculation');await click('#clear-expression');
+        await click('#saved-button');await click('#saved-list .saved-restore');
+        s=await state();assert.match(s.latex,/\^\{-3\}/);assert.doesNotMatch(s.latex,/\\left/);
+        await click('#clear-expression');await click('#saved-button');await click('#saved-list [aria-label^="Use result"]');
+        s=await state();assert.match(s.latex,/\^\{-3\}/);assert.doesNotMatch(s.latex,/\\left/);
+        assert.ok(Math.abs(await evaluate("PhysicsEngine.evaluate(document.getElementById('expression').value).value")-2e6)<1e-8);
+        await history();assert.equal((await state()).value,'');
+        await history(true);assert.equal((await state()).latex,s.latex);
+        console.log('PASS '+name+' legacy saved term restore, insertion and undo/redo');
+
+        await evaluate(`(()=>{const input=document.getElementById('expression');
+            input.value=Array(20).fill('frac(12+3,4) m').join(' + ');
+            input.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+        await pause(200);
+        const lines=await evaluate(`(()=>{const root=document.getElementById('math-expression').shadowRoot;
+            const chunks=[...root.querySelectorAll('.qpc-math-chunk')];
+            const content=root.querySelector('[part=content]');
+            return {chunks:chunks.length,rows:new Set(chunks.map(el=>Math.round(el.getBoundingClientRect().top))).size,
+                intact:chunks.every((el,i)=>el.querySelectorAll('.ML__mfrac').length===1 && (i===0 || el.textContent.startsWith('+'))),
+                fits:content.scrollWidth<=content.clientWidth+1};
+        })()`);
+        assert.equal(lines.chunks,20);assert.ok(lines.rows>1);assert.ok(lines.intact);assert.ok(lines.fits);
+        console.log('PASS '+name+' wraps at operators and keeps fractions and units together');
+
         await clear();await type('12/');s=await state();assert.match(s.value,/^frac\(12,\)$/);await type('4');s=await state();assert.equal(s.error,'',JSON.stringify(s));assert.equal(s.result,'3');
         await clear();await type('2*3');s=await state();assert.equal(s.error,'',JSON.stringify(s));assert.equal(s.result,'6');
         await clear();await type('gamma_e eq GHz/T');s=await state();assert.equal(s.error,'',JSON.stringify(s));assert.equal(s.incomplete,'false',JSON.stringify(s));assert.match(s.latex,/qpcC/);assert.ok(s.result,JSON.stringify(s));assert.ok(Number.isFinite(await evaluate(`PhysicsEngine.requestedConversion(PhysicsEngine.evaluate('gamma_e'),'frac(GHz,T)').value`)));assert.match(s.value,/eq/);
@@ -141,6 +192,7 @@ try {
 } catch(error) {console.error(error);try {await screenshot('feedback-failure');console.log(await state());} catch {}throw error;}
 finally {
     if(savedSettings!==undefined)await evaluate(`(()=>{const value=${JSON.stringify(savedSettings)};if(value===null)localStorage.removeItem('physics-calculator-settings-v1');else localStorage.setItem('physics-calculator-settings-v1',value);})()`);
+    if(savedCalculations!==undefined)await evaluate(`(()=>{const value=${JSON.stringify(savedCalculations)};if(value===null)localStorage.removeItem('physics-calculator-saved-v1');else localStorage.setItem('physics-calculator-saved-v1',value);})()`);
     if(port==='9333'){await call('Emulation.clearDeviceMetricsOverride');await call('Emulation.setTouchEmulationEnabled',{enabled:false});}
     await call('Page.reload');socket.close();
 }

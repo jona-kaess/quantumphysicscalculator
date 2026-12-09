@@ -25,10 +25,13 @@
     function nodeLatex(node) {
         if(node.kind==='constant') return symbolLatex(node.text,'C');
         if(node.kind==='unit') return symbolLatex(node.text,'U');
-        if(node.kind==='number') {const [number,power]=node.text.split('E');return power===undefined?number:`${number}\\cdot10^{${power}}`;}
+        if(node.kind==='number') {const [number,power]=node.text.split('E');return power===undefined?number:`${number}\\times10^{${power}}`;}
         if(node.kind==='imaginary') return '\\mathrm{i}';
         if(node.kind==='euler') return '\\operatorname{euler}';
-        if(node.kind==='group') return `\\left(${nodeLatex(node.child)}\\right)`;
+        if(node.kind==='group') {
+            const child=engine.ungroup(node);
+            return ['unit','constant','imaginary','euler'].includes(child.kind)?nodeLatex(child):`\\left(${nodeLatex(child)}\\right)`;
+        }
         if(node.kind==='unary') return node.op+nodeLatex(node.child);
         if(node.kind==='postfix') return nodeLatex(node.child)+(node.op==='%'?'\\%':'!');
         if(node.kind==='function') {
@@ -38,7 +41,7 @@
             return `${functionNameLatex(node.name)}\\left(${args.join(',')}\\right)`;
         }
         if(node.kind==='/') return `\\frac{${nodeLatex(node.left)}}{${nodeLatex(node.right)}}`;
-        if(node.kind==='^') return `{${nodeLatex(node.left)}}^{${nodeLatex(node.right)}}`;
+        if(node.kind==='^') return `{${nodeLatex(node.left)}}^{${nodeLatex(engine.ungroup(node.right))}}`;
         return nodeLatex(node.left)+(node.kind==='*'?(node.implicit?'\\,':'\\cdot '):node.kind)+nodeLatex(node.right);
     }
     function toLatex(source,options={}) {
@@ -61,8 +64,15 @@
         function token() {
             let c=latex[pos++];
             if(c===undefined) return '';
-            if(c==='{') {if(latex.slice(pos,pos+2)===',}') {pos+=2;return '.';}return '('+read('}')+')';}
-            if(c==='^') return '^('+group()+')';
+            if(c==='{') {
+                if(latex.slice(pos,pos+2)===',}') {pos+=2;return '.';}
+                const value=read('}');
+                return /^(?:[A-Za-zµ_][A-Za-z0-9µ_]*|\d+(?:\.\d*)?|\.\d+)$/.test(value.trim())?' '+value.trim()+' ':'('+value+')';
+            }
+            if(c==='^') {
+                const value=group().trim();
+                return /^[-+]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(value)?'^'+value:'^('+value+')';
+            }
             if(c==='_') return '_'+group().replace(/[()\s]/g,'');
             if(c!=='\\') return ({'−':'-','×':'*','÷':'/','⁄':'/','ℏ':'hbar','π':'pi','α':'alpha','µ':'mu',';':','})[c]||c;
             const match=latex.slice(pos).match(/^[A-Za-z]+/);
@@ -103,8 +113,47 @@
         }
         return read().replace(/\s+/g,' ').trim();
     }
+    function wrapMathfield(field) {
+        const style=document.createElement('style');
+        style.textContent=`
+            .ML__content { min-width: 0; overflow-x: auto; }
+            .ML__latex.qpc-wrap, .ML__base.qpc-wrap { width: auto; white-space: normal; }
+            .qpc-math-chunk { display: inline-block; white-space: nowrap; }
+        `;
+        field.shadowRoot.append(style);
+        const createHTML=MathfieldElement.createHTML;
+        const template=document.createElement('template');
+        // Wrap MathLive's top-level render boxes before it positions the caret
+        // and selection. Do not alter the editable atoms or nested math layout.
+        MathfieldElement.createHTML=markup=>{
+            if(!markup.startsWith('<span class="ML__latex" translate="no"'))return createHTML(markup);
+            template.innerHTML=createHTML(markup);
+            const base=template.content.querySelector('.ML__latex > .ML__base');
+            if(!base)return createHTML(markup);
+            const atoms=[...base.children];
+            const breaks=atoms.filter((atom,index)=>/^([+−⋅=÷]|eq)$/.test(atom.textContent) &&
+                atoms[index-1]?.style.width && !atoms[index-1].hasAttribute('data-atom-id'));
+            if(!breaks.length)return createHTML(markup);
+            const struts=[...base.parentElement.querySelectorAll(':scope > .ML__strut, :scope > .ML__strut--bottom')];
+            let chunk;
+            for(const atom of atoms) {
+                if(!chunk || breaks.includes(atom)) {
+                    chunk=document.createElement('span');
+                    chunk.className='qpc-math-chunk';
+                    chunk.append(...struts.map(strut=>strut.cloneNode()));
+                    base.append(chunk);
+                }
+                chunk.append(atom);
+            }
+            struts.forEach(strut=>strut.remove());
+            base.classList.add('qpc-wrap');
+            base.parentElement.classList.add('qpc-wrap');
+            return createHTML(template.innerHTML);
+        };
+    }
     function attach(input,field,onKeyboardChange,options={}) {
         if(!field || !rootAvailable()) return null;
+        wrapMathfield(field);
         let source=input.value, syncing=false, captured=null;
         let preferences=options;
         function configureKeyboard() {
@@ -201,6 +250,9 @@
                 tex='\\textcolor{#edf2f8}{'+word+'}';
             } else return;
             if(latex.trim()===tex.trim())return;
+            // Replacing a typed name with its symbol is part of the same edit,
+            // not a separate step that redo should stop at.
+            field._mathfield?.popUndoStack();
             field.selection={ranges:[[range.start,range.end]],direction:'forward'};
             field.insert(tex,{format:'latex',selectionMode:'after',silenceNotifications:true});
             field.applyStyle({color:'#edf2f8'},{operation:'set',silenceNotifications:true});
@@ -209,9 +261,11 @@
             if(syncing)return;
             syncing=true;
             try {if(!event?.inputType?.startsWith('history'))normalizeName();} finally {syncing=false;}
-            field.dataset.incomplete=String(/\\placeholder(?:\{|\[)/.test(field.value));
             try {source=fromLatex(field.getValue('latex'));field.dataset.parseError='';}
             catch(error) {source='';field.dataset.parseError=error.message;}
+            // MathLive can restore a fraction with an empty branch rather than
+            // the visible placeholder that was there before typing.
+            field.dataset.incomplete=String(/\\placeholder(?:\{|\[)/.test(field.value) || /\bfrac\(\s*,|,\s*\)/.test(source));
             input.value=source;
             input.setSelectionRange(source.length,source.length);
             input.dispatchEvent(new Event('input',{bubbles:true}));
@@ -261,7 +315,13 @@
         function sync() {
             if(input.value===source)return;
             source=input.value;syncing=true;
-            field.setValue(toLatex(source,preferences),{silenceNotifications:true,selectionMode:'after'});
+            const latex=toLatex(source,preferences);
+            const options={silenceNotifications:true,selectionMode:'after'};
+            // Treat a clear, restore, or example as its own edit. MathLive's
+            // setValue resets the initial snapshot before the first edit.
+            field._mathfield?.stopCoalescingUndo();
+            if(latex && !field.canUndo())field.insert(latex,{...options,format:'latex',insertionMode:'replaceAll'});
+            else field.setValue(latex,options);
             field.dataset.incomplete=String(/\\placeholder(?:\{|\[)/.test(field.value));
             field.dataset.parseError='';syncing=false;
         }
@@ -341,6 +401,28 @@
                 setTimeout(()=>insertItem({type:'function',symbol:range.word,typed:true},{mathStart:range.start,mathEnd:range.end}),0);
             }
         });
+        function historyKey() {
+            const latex=field.value;
+            try {return [fromLatex(latex),latex.includes('\\placeholder')].join(':');}
+            catch {return latex;}
+        }
+        function stepHistory(redo) {
+            const before=historyKey();
+            const canStep=()=>redo?field.canRedo():field.canUndo();
+            while(canStep() && historyKey()===before) {
+                if(!field.executeCommand(redo?'redo':'undo'))break;
+            }
+        }
+        document.addEventListener('keydown',event=>{
+            if(event.isComposing || event.altKey || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase()!=='z')return;
+            // A toolbar action can leave focus outside the field, but dialog
+            // inputs should still use the browser's own text-editing history.
+            if(document.querySelector('dialog[open]') ||
+                (event.target!==field && event.target.closest?.('input, textarea, select, [contenteditable="true"]')))return;
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            stepHistory(event.shiftKey);
+        },true);
         field.addEventListener('keydown',event=>{
             if(event.isComposing || event.ctrlKey || event.metaKey || event.altKey)return;
             if(event.key.length===1)repairInputSelection();
@@ -376,7 +458,7 @@
                 try {field.setValue(latex,{silenceNotifications:true});field.selection=selection;} finally {syncing=false;}
             },100);
         }
-        return {field,sync,completions,insertItem,configure,hasFocus:()=>field.hasFocus(),capture:()=>{captured=field.selection;},read:readField};
+        return {field,sync,completions,insertItem,configure,stepHistory,hasFocus:()=>field.hasFocus(),capture:()=>{captured=field.selection;},read:readField};
     }
     function rootAvailable() {return typeof window!=='undefined' && !!window.MathfieldElement;}
     function keyboardHeight() {

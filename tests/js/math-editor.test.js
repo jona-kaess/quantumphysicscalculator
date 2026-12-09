@@ -43,6 +43,27 @@ test('conversion suffixes survive mathematical editing',()=>{
     }
 });
 
+test('legacy saved unit powers render without redundant parentheses',()=>{
+    const saved='2 ((cm))^((-3))';
+    const latex=math.toLatex(saved);
+    assert.match(latex,/\^\{-3\}/);
+    assert.doesNotMatch(latex,/\\left|\\right/);
+    const source=math.fromLatex(latex);
+    assert.equal(source.replace(/\s+/g,' '),'2 cm ^-3');
+    close(engine.evaluate(source).value,engine.evaluate(saved).value);
+    assert.doesNotMatch(engine.formatExpression(saved),/\\left|\\right/);
+});
+
+test('compact rendering preserves meaningful groups in bases and exponents',()=>{
+    for(const source of ['(-2)^2','(2+3)^2','2^(1+2)','2^(3*4)','(2 + 3*i) cm^-3','(2E3)^2','2 (3)']) {
+        const roundtrip=math.fromLatex(math.toLatex(source));
+        const before=engine.evaluate(source), after=engine.evaluate(roundtrip);
+        close(after.value,before.value);
+        close(after.imag||0,before.imag||0);
+        assert.deepEqual(after.dim,before.dim,source);
+    }
+});
+
 test('symbol boundaries, decimal commas and compound conversion targets remain unambiguous',()=>{
     const constant=math.symbolLatex('hbar','C');
     assert.equal(math.fromLatex(constant+'5'),'hbar 5');

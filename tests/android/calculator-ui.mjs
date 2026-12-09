@@ -20,7 +20,7 @@ async function ready() {const deadline=Date.now()+15000;while(!await evaluate("d
 
 async function tap(selector) {
     const deadline=Date.now()+4000;
-    while(!await visible(selector)) {if(Date.now()>=deadline){await screenshot('calculator-redesign-failure.png');console.log(await evaluate(`JSON.stringify({selector:${JSON.stringify(selector)},viewport:{h:visualViewport.height,top:visualViewport.offsetTop,scale:visualViewport.scale},rect:document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect().toJSON(),focused:document.activeElement.id,dialogs:[...document.querySelectorAll('dialog[open]')].map(d=>d.id),classes:document.body.className})`));throw Error('Touch target must be visible: '+selector);}await pause(100);}
+    while(!await visible(selector)) {if(Date.now()>=deadline){await screenshot('calculator-redesign-failure.png');console.log(await evaluate(`JSON.stringify({selector:${JSON.stringify(selector)},viewport:{h:visualViewport.height,top:visualViewport.offsetTop,scale:visualViewport.scale},rect:document.querySelector(${JSON.stringify(selector)})?.getBoundingClientRect().toJSON(),focused:document.activeElement.id,dialogs:[...document.querySelectorAll('dialog[open]')].map(d=>d.id),classes:document.body.className})`));throw Error('Touch target must be visible: '+selector);}await pause(100);}
     const position=await evaluate(`(()=>{const e=document.querySelector(${JSON.stringify(selector)}); if(!e || e.hidden) throw Error('Missing target'); const r=e.getBoundingClientRect(); return {x:r.x+r.width/2,y:r.y+r.height/2};})()`);
     await call('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[position]});
     await call('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
@@ -31,10 +31,26 @@ async function type(expression) {
     await tap(await evaluate("document.getElementById('math-expression')?.hidden===false?'#math-expression':'#expression'"));
     await pause(250);
 }
+async function typeInDialog(selector,text) {
+    await tap(selector);
+    // Let Android transfer its input connection from MathLive to the native
+    // text field before sending text through DevTools.
+    await pause(350);
+    assert.ok(await evaluate(`document.activeElement.matches(${JSON.stringify(selector)})`));
+    await call('Input.insertText',{text});
+    await pause(180);
+    assert.equal(await evaluate(`document.querySelector(${JSON.stringify(selector)}).value`),text);
+}
+async function save() {
+    const savedCount=()=>evaluate("JSON.parse(localStorage.getItem('physics-calculator-saved-v1') || '[]').length");
+    const before=await savedCount();
+    await tap('#save-calculation');
+    assert.equal(await savedCount(),before+1,'Save must add a calculation before opening the list');
+}
 const value=()=>evaluate("document.getElementById('expression').value");
 const result=()=>evaluate("document.getElementById('mobile-result-value').textContent.replace(/\\s/g,'')");
 async function visible(selector) {
-    return evaluate(`(()=>{const e=document.querySelector(${JSON.stringify(selector)}),r=e.getBoundingClientRect(),v=visualViewport;const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return (hit===e || e.contains(hit)) && !e.hidden && r.width>0 && r.height>0 && r.top>=v.offsetTop-1 && r.bottom<=v.offsetTop+v.height-(e.closest('.MLK__backdrop')?0:(window.PhysicsMath?.keyboardHeight() || 0))+1 && r.right<=v.width+1;})()`);
+    return evaluate(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});if(!e || e.hidden)return false;const r=e.getBoundingClientRect(),v=visualViewport;const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return (hit===e || e.contains(hit)) && r.width>0 && r.height>0 && r.top>=v.offsetTop-1 && r.bottom<=v.offsetTop+v.height-(e.closest('.MLK__backdrop')?0:(window.PhysicsMath?.keyboardHeight() || 0))+1 && r.right<=v.width+1;})()`);
 }
 async function screenshot(name) {await writeFile(join('/tmp',name),execFileSync(adb,['exec-out','screencap','-p']));}
 await call('Runtime.enable');
@@ -110,7 +126,9 @@ try {
     console.log('PASS dimension error and recovery');
     await type('12');await evaluate("document.getElementById('math-expression').executeCommand('moveToPreviousChar')");await call('Input.insertText',{text:'+'});await pause(150);
     assert.equal(await value(),'1+2');assert.match(await result(),/3/);
-    console.log('PASS operator keys preserve keyboard and cursor position');
+    await tap('#undo-expression');assert.equal(await value(),'12');
+    await tap('#redo-expression');assert.equal(await value(),'1+2');
+    console.log('PASS operator keys, cursor position, and touch undo/redo buttons');
     await type(Array(30).fill('123456789').join('+'));
     assert.ok(await visible('.MLK__backdrop'));assert.ok(await visible('#mobile-result'));
     assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'),true);
@@ -125,23 +143,23 @@ try {
     await type('1 m');
     await tap('#result-details');
     assert.ok(await evaluate("document.getElementById('details-dialog').open"));
-    await tap('#result-unit-search');await call('Input.insertText',{text:'cm'});await pause(100);
+    await typeInDialog('#result-unit-search','cm');
     await tap('[data-unit="eq:cm"]');await pause(200);
     assert.match(await evaluate("document.getElementById('calculator-result').textContent.replace(/\\s/g,'')"),/100cm/);
     await screenshot('calculator-redesign-units.png');
-    await tap('#details-dialog [data-close-dialog]');
+    await tap('#details-dialog [data-close-dialog]');await pause(450);
     assert.match(await result(),/100cm/);
     console.log('PASS result dialog, unit search and conversion');
-    await tap('#save-calculation');await tap('#saved-button');await tap('#saved-list .saved-restore');
+    await save();await tap('#saved-button');await tap('#saved-list .saved-restore');
     assert.match(await result(),/100cm/);
     console.log('PASS explicit output unit survives save and restore');
     await pause(350);if(await visible('#finish-editing')) await tap('#finish-editing');await pause(350);
     await tap('#constants-button');
-    await tap('#menu-search');await call('Input.insertText',{text:'Planck'});await pause(200);
+    await typeInDialog('#menu-search','Planck');
     assert.ok(await evaluate("document.querySelectorAll('#menu-items button').length>0"));
     assert.ok(await visible('#menu-close'));await tap('#menu-close');
     console.log('PASS searchable symbol dialog with keyboard');
-    await type('7/8');await tap('#save-calculation');
+    await type('7/8');await save();
     await tap('#saved-button');
     assert.ok(await evaluate("document.querySelector('#saved-list .saved-restore')!==null"));
     await tap('#saved-list .saved-restore');

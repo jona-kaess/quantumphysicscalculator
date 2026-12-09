@@ -20,7 +20,7 @@
         return real?`${mathNumber(fmt(real))} ${imag<0?'-':'+'} ${term}`:`${imag<0?'-':''}${term}`;
     }
     function mathUnit(unit) {
-        if(/\b(?:frac|sqrt)\(/.test(unit)) {try {return engine.formatExpression(unit);} catch { /* Legacy labels retain their textual representation. */ }}
+        if(unit.includes('(')) {try {return engine.formatExpression(unit);} catch { /* Legacy labels retain their textual representation. */ }}
         const symbols={'rad/s':'rad/s','°C':'{}^\\circ C','°F':'{}^\\circ F','Δ°C':'\\Delta{}^\\circ C','Δ°F':'\\Delta{}^\\circ F'};
         const customary=unit.match(/^([A-Za-z_]+)_(US|UK)$/);
         if(customary) return `\\mathrm{${customary[1].replaceAll('_','\\,')}}_{\\mathrm{${customary[2]}}}`;
@@ -82,6 +82,10 @@
         $('angle-label').textContent=degrees?'Deg':'Rad';
         $('angle-toggle').setAttribute('aria-pressed',String(degrees));
         $('angle-toggle').setAttribute('aria-label',`Angle unit: ${degrees?'degrees':'radians'}. Switch to ${degrees?'radians':'degrees'}`);
+    }
+    function refreshHistory() {
+        $('undo-expression').disabled=!mathEditor?.field.canUndo();
+        $('redo-expression').disabled=!mathEditor?.field.canRedo();
     }
     function openDialog(id) {
         hideSuggestions();
@@ -158,6 +162,7 @@
     }
     function update() {
         mathEditor?.sync();
+        refreshHistory();
         highlightExpression();
         const text=input.value.trim(), panel=$('result-panel');
         $('clear-expression').hidden=!input.value; $('mobile-result').hidden=true;
@@ -302,7 +307,12 @@
         const scaled=choice?scaledChoice(choice):{value:result.value,imag:result.imag||0,label:siUnit(result.dim)};
         const tex=`${complexNumber(scaled.value,scaled.imag)}${scaled.label==='1'?'':`\\,\\color{teal}{${mathUnit(scaled.label)}}`}`;
         const number=value=>String(value).replace(/e([+-]?\d+)/,'E$1');
-        const value=scaled.imag?`(${number(scaled.value)} + (${number(scaled.imag)}) * i)`:number(scaled.value);
+        let value=number(scaled.value);
+        if(scaled.imag) {
+            const imaginary=`${number(Math.abs(scaled.imag))} * i`;
+            const sign=scaled.imag<0?'-':'+';
+            value=scaled.value?`(${value} ${sign} ${imaginary})`:`(${scaled.imag<0?'-':''}${imaginary})`;
+        }
         let unit=scaled.label.replace('Δ°C','deltaC').replace('Δ°F','deltaF').replace('°C','degC').replace('°F','degF').replaceAll('²','^2').replaceAll('³','^3').replaceAll('rad/s','rad_s');
         if(choice?.reciprocal) return {tex,expression:`h*c/(${value} ${unit})`};
         if(choice?.temperatureKelvin!==undefined) return {tex,expression:`${number(choice.temperatureKelvin)} K_energy`};
@@ -386,6 +396,11 @@
         MathfieldElement.soundsDirectory=null;
         MathfieldElement.computeEngine=null;
         mathEditor=PhysicsMath.attach(input,$('math-expression'),syncViewport,preferences);
+        $('expression-history').hidden=false;
+        for(const [id,redo] of [['undo-expression',false],['redo-expression',true]]) {
+            $(id).addEventListener('click',()=>mathEditor.stepHistory(redo));
+        }
+        mathEditor.field.addEventListener('undo-state-change',refreshHistory);
         $('math-expression').addEventListener('focus',()=>requestAnimationFrame(showSuggestions));
         $('math-expression').addEventListener('blur',()=>requestAnimationFrame(()=>{if(!mathEditor.hasFocus() && !suggestionPointerActive)hideSuggestions();}));
         $('math-expression').addEventListener('click',showSuggestions);

@@ -232,6 +232,10 @@
         const [real,imag]=n.kind==='*'?multiplication(a,b):divide(a,b);
         return {value:real,imag,angle:!!(n.kind==='*'&&(a.angle||b.angle)||n.kind==='/'&&a.angle&&!b.angle&&scalar(b.dim)),dim:a.dim.map((v,i)=>v+(n.kind==='*'?b.dim[i]:-b.dim[i])),temperatureDifference:!!(a.temperatureDifference&&scalar(b.dim)||b.temperatureDifference&&scalar(a.dim)&&n.kind==='*')};
     }
+    function ungroup(node) {
+        while(node.kind==='group') node=node.child;
+        return node;
+    }
     function latex(n) {
         if(n.kind==='imaginary') return 'i';
         if(n.kind==='euler') return '\\mathrm{e}';
@@ -245,7 +249,10 @@
             return `{\\color{teal}${symbols[n.text]||rendered}}`;
         }
         if(n.kind==='constant') return `{\\color{purple}${constants[n.text].latex}}`;
-        if(n.kind==='group') return `\\left(${latex(n.child)}\\right)`;
+        if(n.kind==='group') {
+            const child=ungroup(n);
+            return ['unit','constant','imaginary','euler'].includes(child.kind)?latex(child):`\\left(${latex(child)}\\right)`;
+        }
         if(n.kind==='unary') return n.op+latex(n.child);
         if(n.kind==='/') {
             const numeric=node=>node.kind==='number' || (node.kind==='unary' && node.child.kind==='number');
@@ -255,7 +262,7 @@
             }
             return `\\tfrac{${latex(n.left)}}{${latex(n.right)}}`;
         }
-        if(n.kind==='^') return `{${latex(n.left)}}^{${latex(n.right)}}`;
+        if(n.kind==='^') return `{${latex(n.left)}}^{${latex(ungroup(n.right))}}`;
         const isNumber=node=>node.kind==='number' || (node.kind==='unary' && node.child.kind==='number');
         // Multiplication is left associative: in x * 0.1V the unit is
         // attached to the whole preceding product, whose last factor is 0.1.
@@ -443,5 +450,5 @@
         const [prefix,power]=found; return {value:choice.value/10**power,imag:(choice.imag||0)/10**power,label:prefix+choice.label,power,prefix};
     }
     function formatExpression(text) {return latex(parse(text).tree);}
-    return {units:U,constants,functions:FUNCTIONS,dimensions:D,parse,evaluate,formatExpression,conversions,requestedConversion,dimensionName,searchItems,constantItems,highlightTokens,completions,chooseDefault,scaledChoice};
+    return {units:U,constants,functions:FUNCTIONS,dimensions:D,parse,ungroup,evaluate,formatExpression,conversions,requestedConversion,dimensionName,searchItems,constantItems,highlightTokens,completions,chooseDefault,scaledChoice};
 });
