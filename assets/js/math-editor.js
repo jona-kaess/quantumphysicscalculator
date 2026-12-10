@@ -171,6 +171,17 @@
             const layout=preferences.keyboardLayout || 'qwertz';
             MathfieldElement.decimalSeparator=decimal;
             window.mathVirtualKeyboard.alphabeticLayout=layout;
+            const fraction={latex:'\\frac{#?}{#?}',class:'qpc-fraction-key',command:['insert','\\frac{#@}{#?}',{selectionMode:'placeholder'}]};
+            const root={latex:'\\sqrt{#0}'};
+            const multiply={latex:'\\cdot',class:'qpc-multiply-key'};
+            const power={label:'xⁿ',class:'qpc-power-key',insert:'^{#?}'};
+            const pi={latex:'\\pi',insert:symbolLatex('pi','C')};
+            const exponent={latex:'\\times10^{#?}',class:'qpc-exponent-key'};
+            const hbar={label:'ℏ',insert:symbolLatex('hbar','C')};
+            const argumentSeparator={label:decimal===','?';':',',insert:','};
+            const nextField={label:'⇥',class:'qpc-next-key',command:'moveToNextPlaceholder'};
+            const shiftedDigits=[fraction,root,multiply,power,exponent,pi,hbar,argumentSeparator,nextField,
+                {label:'⌄',tooltip:'Hide keyboard',command:'hideVirtualKeyboard'}];
             const letters=alphabeticRows[layout].map(row=>[...row].map(letter=>({
                 label:letter,key:letter,class:'hide-shift',shift:{label:letter.toUpperCase(),key:letter.toUpperCase()}
             })));
@@ -179,19 +190,20 @@
             letters[2].push('[backspace]');
             window.mathVirtualKeyboard.layouts=[{
                 label:'123',tooltip:'Calculator',rows:[
-                    ['7','8','9',{latex:'\\frac{#?}{#?}',class:'qpc-fraction-key',command:['insert','\\frac{#@}{#?}',{selectionMode:'placeholder'}]},{latex:'\\sqrt{#0}'},'[backspace]'],
-                    ['4','5','6',{latex:'\\cdot',class:'qpc-multiply-key'},{label:'xⁿ',class:'qpc-power-key',insert:'^{#?}'},'('],
-                    ['1','2','3','-',{latex:'\\pi',insert:symbolLatex('pi','C')},')'],
-                    ['0',{label:preferences.decimalSeparator || '.',class:'qpc-decimal-key',command:'insertDecimalSeparator'},'+',{latex:'\\times10^{#?}',class:'qpc-exponent-key'},'[left]','[right]'],
-                    [{label:'ℏ',insert:symbolLatex('hbar','C')},{label:'eq',insert:'\\;\\operatorname{eq}\\;'}, {label:preferences.decimalSeparator===','?';':',',insert:','},{label:'⇥',class:'qpc-next-key',command:'moveToNextPlaceholder'},{label:'⌫',command:'deleteBackward'},'[hide-keyboard]']
+                    ['7','8','9',fraction,root,'[backspace]'],
+                    ['4','5','6',multiply,power,'('],
+                    ['1','2','3','-',pi,')'],
+                    ['0',{label:decimal,class:'qpc-decimal-key',command:'insertDecimalSeparator'},'+',exponent,'[left]','[right]'],
+                    [hbar,{label:'eq',insert:'\\;\\operatorname{eq}\\;'},argumentSeparator,nextField,{label:'⌫',command:'deleteBackward'},'[hide-keyboard]']
                 ]
             },{
                 label:'abc',tooltip:'Letters and unit symbols',rows:[
-                    [...'1234567890'].map(digit=>({label:digit,insert:digit})),
+                    [...'1234567890'].map((digit,index)=>({label:digit,insert:digit,class:'hide-shift',shift:shiftedDigits[index]})),
                     ...letters,
-                    ['-','+',{label:'=',insert:'='},'(',')',{label:'_',key:'_'},{label:'|',insert:'|'},
+                    [{latex:'-',class:'hide-shift',shift:'('},{latex:'+',class:'hide-shift',shift:')'},
+                        {label:'=',insert:'='},{label:'_',key:'_'},{label:'|',insert:'|'},
                         {label:decimal,command:'insertDecimalSeparator'},
-                        {label:'␣',insert:'\\;'},'[left]','[right]']
+                        {label:'␣',insert:'\\;',width:2},'[left]','[right]']
                 ]
             }];
         }

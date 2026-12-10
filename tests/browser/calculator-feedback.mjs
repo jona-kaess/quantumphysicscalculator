@@ -219,6 +219,17 @@ try {
             const shift=await evaluate("'#'+document.querySelectorAll('.MLK__layer.is-visible .MLK__row')[3].firstElementChild.id");
             await click(shift);await tapKeyText('O');await tapKeyText('e');
             assert.equal((await state()).value,'1 Oe',name+' Shift types case-sensitive unit names');
+            await click('#clear-expression');
+            assert.ok(await evaluate(`(()=>{const row=document.querySelectorAll('.MLK__layer.is-visible .MLK__row')[4];
+                const space=[...row.children].find(key=>key.innerText.trim()==='␣');
+                return space.getBoundingClientRect().width>1.5*row.firstElementChild.getBoundingClientRect().width;
+            })()`),name+' wider space bar');
+            await click(shift);await tapKeyText('(');await tapKeyText('4');
+            await click(shift);await tapKeyText(')');
+            assert.equal((await state()).value,'(4)',name+' shifted parentheses');
+            await click('#clear-expression');await tapKeyText('4');
+            await click(shift);await click('.MLK__layer.is-visible .qpc-fraction-key');await tapKeyText('5');
+            assert.equal((await state()).result,'0.8',name+' shifted fraction');
             await click('.MLK__layer.is-visible .MLK__toolbar [data-layer]');
         }
         if(touch)assert.equal(await evaluate('mathVirtualKeyboard.visible'),true,name+' touch keyboard');

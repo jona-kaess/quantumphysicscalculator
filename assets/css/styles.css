@@ -204,6 +204,6 @@ code { color:var(--unit); overflow-wrap:anywhere; }
 
 }
 @media(forced-colors:active) { .syntax-active #expression { color:CanvasText; } .expression-highlight { display:none; } }
-.MLK__layer:has(.qpc-fraction-key) .MLK__rows { --keycap-width:min(78px,calc((100cqw - 40px)/6)); }
+.MLK__layer:has(.qpc-decimal-key) .MLK__rows { --keycap-width:min(78px,calc((100cqw - 40px)/6)); }
 /* MathLive's keyboard reset can give invisible tooltips pointer-events: all. */
 .ML__keyboard [data-tooltip]::after { pointer-events:none !important; }
