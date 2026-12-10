@@ -23,8 +23,10 @@
     <p>Open <strong>⚙</strong> in the header to choose a decimal point or comma, automatic/decimal/scientific/engineering result formatting, 3–15 significant digits, automatic unit prefixes, the angle unit, and QWERTZ, QWERTY, AZERTY or Dvorak keyboards. Changes are saved on this device automatically. Display rounding never changes the precision used in calculations. With decimal comma, use <code>;</code> to separate function arguments, for example <code>pow(2;3)</code>.</p>
 
     <h2>Calculate</h2>
+    <p>The expression editor is focused when the calculator opens, so you can start typing immediately.</p>
     <ul>
         <li><code>7/8</code>, <code>2*(3+4)</code>, <code>2^3</code> (or <code>2**3</code>), <code>5!</code>, <code>50%</code> and <code>mod(11,3)</code> work as expected.</li>
+        <li>Put the cursor between the digits of <code>45</code> and press <kbd>/</kbd> or the fraction key to make a fraction with 4 above 5. Adjacent constants, units and coefficients are moved together.</li>
         <li>For scientific notation use uppercase <code>E</code>: <code>1E6</code> or <code>1E-3</code>. Lowercase <code>e</code> is the elementary charge; <code>euler</code> is Euler’s number.</li>
         <li>For complex numbers use <code>i</code>, for example <code>(2+3i)*2</code>.</li>
     </ul>
@@ -34,6 +36,7 @@
         <li>Write a unit next to a number: <code>10GHz</code>, <code>2 kg</code> or <code>3 m/s</code>. Prefixes such as <code>m</code>, <code>k</code>, <code>G</code>, <code>u</code>, <code>mu</code> and <code>µ</code> are supported.</li>
         <li>Examples: <code>hbar * 25 GHz</code>, <code>k_B * 300 K</code> and <code>2 kg * 9.81 m / s^2</code>. Open <strong>Units &amp; details</strong> to inspect used constants and their values.</li>
         <li>CGS units include centimetres (<code>cm</code>), grams (<code>g</code>), seconds (<code>s</code>), <code>dyn</code>, <code>erg</code>, <code>Ba</code>, <code>Gal</code>, <code>P</code>, <code>St</code>, <code>G</code> and <code>Mx</code>. CGS electromagnetic conventions differ; these magnetic units are converted to their SI equivalents.</li>
+        <li><code>Oe</code> is magnetic field strength, not flux density. Use <code>emu</code> for magnetic moment (erg/G) and <code>emu/cm^3</code> for volume magnetization. Other units include <code>abA</code>, <code>abV</code>, <code>statC</code>, <code>mAh</code>, <code>b</code>, <code>mb</code> and <code>Ci</code>.</li>
         <li>Other examples include <code>1 in</code>, <code>1 gal_US</code>, <code>1 gal_UK</code>, <code>1 F</code>, <code>1 G</code> and <code>1 kcal</code>. US and UK volume units have separate names.</li>
         <li>Dimensions must match when adding or subtracting. <code>5V / 10A</code> divides two quantities; <code>5V / 10 A</code> multiplies by A after division. Parentheses make the order explicit.</li>
         <li>On a keyboard, use <kbd>Ctrl K</kbd> for constants, <kbd>Ctrl E</kbd> for units and <kbd>Ctrl Y</kbd> for functions. You can also type a name and select a suggestion; use ↑/↓ and Enter or Tab on a keyboard.</li>
@@ -44,13 +47,14 @@
     <h2>Choose an output unit</h2>
     <p>Compound units work on either side of a conversion, including editable fractions: <code>gamma_e eq GHz/T</code>. The dimensions must match; incompatible quantities still produce a descriptive error.</p>
     <ul>
-        <li>Open <strong>Units &amp; details</strong> and tap a unit card. Search for a symbol such as <code>cm</code> to request a particular prefix, or append <code>eq</code>: <code>10 m / 2s eq km/h</code> or <code>hbar * 25 GHz eq meV</code>. Type <code>eq</code> to see it in suggestions, then type the desired unit.</li>
+        <li>Open <strong>Units &amp; details</strong> and tap a unit card, or type <code>eq</code> or <code>=</code> followed by the desired unit: <code>1 m = cm</code>, <code>10 m / 2s eq km/h</code> or <code>hbar * 25 GHz eq meV</code>.</li>
         <li>Energy equivalents work both ways: <code>1 eV eq GHz</code> and <code>1 GHz eq eV</code> use E = hν; <code>1 rad_s eq eV</code> uses E = ħω. The result shows the relation and constants. Ordinary <code>GHz</code> is a frequency; <code>GHz_energy</code>, <code>rad_s_energy</code>, <code>K_energy</code>, <code>T_energy</code> and <code>nm_energy</code> are energy equivalents in input.</li>
         <li>The output selects readable SI prefixes automatically for base units; a prefix explicitly entered after <code>eq</code> is retained.</li>
     </ul>
 
     <h2>Functions and angles</h2>
     <p>Use parentheses, for example <code>sqrt(9 m^2)</code>, <code>sin(90)</code> or <code>pow(2,3)</code>. Select <strong>Rad</strong> or <strong>Deg</strong> for trigonometric functions; explicit angles such as <code>sin(90 deg)</code> work in either mode.</p>
+    <p>Use <code>log(8,2)</code> to set the base (default 10), <code>erf(1)</code> for the real error function, <code>binom(5,2)</code> or <code>nCr(5,2)</code> for “5 choose 2”, and <code>|-1|</code> or <code>abs(-1)</code> for absolute value. With decimal comma, separate arguments with <code>;</code>.</p>
     <p>Available functions: <code>sqrt</code>, <code>sin</code>, <code>cos</code>, <code>tan</code>, <code>asin</code>, <code>acos</code>, <code>atan</code>, <code>sinh</code>, <code>cosh</code>, <code>tanh</code>, <code>ln</code>, <code>log</code>, <code>exp</code>, <code>tenpow</code>, <code>abs</code>, <code>re</code>, <code>im</code>, <code>conj</code>, <code>arg</code>, <code>floor</code>, <code>ceil</code>, <code>factorial</code>, <code>mod</code>, <code>pow</code>, <code>recip</code> and <code>percent</code>.</p>
 
     <h2>Temperatures</h2>

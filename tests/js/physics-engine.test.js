@@ -4,6 +4,49 @@ const engine = require('../../assets/js/physics-engine.js');
 const close = (actual, expected) => assert.ok(Math.abs(actual-expected) <= Math.max(1e-300,Math.abs(expected)*1e-12), `${actual} != ${expected}`);
 const convert = (result,label) => engine.conversions(result).find(x=>x.label===label).value;
 
+test('scientific calculator functions validate their arguments and preserve dimensions',()=>{
+    close(engine.evaluate('log(100)').value,2);
+    close(engine.evaluate('log(8,2)').value,3);
+    close(engine.evaluate('log(8,0.5)').value,-3);
+    close(engine.evaluate('log(-8,2)').imag,Math.PI/Math.LN2);
+    for(const input of ['log(8,1)','log(8,-2)','log(8,2 m)','log(8,i)'])assert.throws(()=>engine.evaluate(input),/logarithm base/);
+    assert.throws(()=>engine.evaluate('log(8,2,3)'),/one or two arguments/);
+    for(const [x,expected] of [[0,0],[1,0.8427007929497149],[-2,-0.9953222650189527],[4,0.9999999845827421],[10,1]]) {
+        close(engine.evaluate(`erf(${x})`).value,expected);
+    }
+    assert.throws(()=>engine.evaluate('erf(i)'),/real/);
+    assert.equal(engine.evaluate('binom(200,2)').value,19900);
+    assert.equal(engine.evaluate('nCr(5,2)').value,10);
+    assert.equal(engine.evaluate('binom(3,5)').value,0);
+    assert.throws(()=>engine.evaluate('binom(1E9,5E8)'),/too large/);
+    assert.throws(()=>engine.evaluate('binom(5,2.5)'),/integer/);
+    assert.throws(()=>engine.evaluate('binom(5,2 s)'),/dimensionless/);
+    assert.equal(engine.evaluate('2|-1|+|-3+|-2||').value,3);
+    const magnitude=engine.evaluate('|-3 m+4i m|');
+    close(magnitude.value,5);
+    assert.deepEqual(magnitude.dim,engine.dimensions.length);
+    assert.throws(()=>engine.evaluate('|-1'),/closing absolute-value bar/);
+});
+
+test('researched CGS and other common units convert to their SI dimensions',()=>{
+    const request=(source,target)=>engine.requestedConversion(engine.evaluate(source),target,source);
+    for(const [source,target,expected] of [
+        ['1 Oe','A/m',1000/(4*Math.PI)],['1 emu','A*m^2',1e-3],['1 emu/cm^3','A/m',1e3],
+        ['1 kG','T',0.1],['1 mAh','C',3.6],['1 b','m^2',1e-28],['1 mb','m^2',1e-31],
+        ['1 Ci','Bq',3.7e10],['1 abA','A',10],['1 abV','V',1e-8],['1 statC','C',1/(10*299792458)]
+    ]) close(request(source,target).value,expected);
+    assert.throws(()=>request('1 Oe','T'),/not compatible/);
+    for(const text of ['1m=cm','1 m = cm','1 m eq cm']) {
+        const [expression,target]=engine.splitConversion(text);
+        close(request(expression,target).value,100);
+    }
+    for(const text of ['eq ','1m=','1m eq ']) {
+        const items=engine.completions(text,text.length).items;
+        assert.ok(items.length>0 && items.every(item=>item.type==='unit'));
+    }
+    assert.equal(engine.completions('1m=cm',5).items[0].symbol,'cm');
+});
+
 test('energy equivalences work in both directions with the right constants', () => {
     const request=(source,target)=>engine.requestedConversion(engine.evaluate(source),target,source);
     close(request('1 THz','eV').value,6.62607015e-34*1e12/1.602176634e-19);

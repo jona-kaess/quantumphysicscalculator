@@ -35,12 +35,22 @@ test('standard LaTeX fractions, powers and constants are accepted',()=>{
     assert.throws(()=>math.fromLatex('\\unknown{1}'),/Unsupported math command/);
 });
 test('conversion suffixes survive mathematical editing',()=>{
-    for(const source of ['300 K eq eV','1 eV eq GHz','1 m eq cm']) {
+    for(const source of ['300 K eq eV','1 eV eq GHz','1 m eq cm','1m=cm']) {
         const result=math.fromLatex(math.toLatex(source));
         assert.match(result,/\s+eq\s+/);
         const [expression,target]=result.split(/\s+eq\s+/);
         assert.ok(Number.isFinite(engine.requestedConversion(engine.evaluate(expression),target,expression).value));
     }
+    assert.equal(math.fromLatex('1=2'),'1 eq 2');
+});
+
+test('new scientific functions and absolute-value delimiters survive editing',()=>{
+    for(const source of ['log(8,2)','erf(-1)','binom(12,2)','nCr(3,2)','2|-1|','||-2||']) {
+        const output=math.fromLatex(math.toLatex(source));
+        close(engine.evaluate(output).value,engine.evaluate(source).value);
+    }
+    assert.equal(math.fromLatex('\\left\\lvert-1\\right\\rvert'),'|-1|');
+    assert.equal(math.fromLatex('\\binom{5}{2}'),'binom(5,2)');
 });
 
 test('legacy saved unit powers render without redundant parentheses',()=>{

@@ -45,7 +45,7 @@ async function click(selector) {
     await pause(180);
 }
 async function tapKeyText(text) {
-    const selector=await evaluate(`(()=>{const keys=[...document.querySelectorAll('.MLK__layer.is-visible .MLK__row > div')];const key=keys.find(e=>e.textContent.trim()===${JSON.stringify(text)});if(!key)throw Error('Missing key: '+${JSON.stringify(text)});return '#'+key.id;})()`);
+    const selector=await evaluate(`(()=>{const keys=[...document.querySelectorAll('.MLK__layer.is-visible .MLK__row > div')];const key=keys.find(e=>e.innerText.trim()===${JSON.stringify(text)});if(!key)throw Error('Missing key: '+${JSON.stringify(text)});return '#'+key.id;})()`);
     await click(selector);
 }
 async function screenshot(name) {const r=await call('Page.captureScreenshot',{format:'png'});await writeFile('/tmp/calculator-'+name+'.png',Buffer.from(r.data,'base64'));}
@@ -66,6 +66,9 @@ try {
         if(width) {await call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:touch});await call('Emulation.setTouchEmulationEnabled',{enabled:touch,maxTouchPoints:touch?5:1});}
         await call('Page.reload',{ignoreCache:true});await ready();
         assert.ok(await evaluate("document.getElementById('undo-expression').disabled && document.getElementById('redo-expression').disabled"));
+        await type('2+3'); // No tap, click or programmatic focus after load.
+        assert.equal((await state()).result,'5',name+' expression focused on startup');
+        console.log('PASS '+name+' typing works immediately on startup');
         await clear();await type('hbar 5');let s=await state();assert.equal(s.error,'',JSON.stringify(s));assert.match(s.value,/hbar\s+5/);assert.match(s.latex,/qpcC/);
         console.log('PASS '+name+' typed hbar followed by number');
         for(const expression of ['1 T','1T','1GHz']) {await clear();await type(expression);s=await state();assert.equal(s.error,'',JSON.stringify(s));assert.match(s.latex,/qpcU/,'Typed units use the same math symbols as suggestions');}
@@ -94,6 +97,28 @@ try {
                 assert.equal(result.value,result.expected,name+' '+mode+' '+symbol+' denominator');assert.deepEqual(result.dim,result.expectedDim);
             }
         }
+        for(const [text,left,expected] of [
+            ['45+6','4','frac(4,5)+6'],['4hbar3s','4hbar','frac(4hbar,3s)'],['4s3hbar','4s','frac(4s,3hbar)']
+        ]) {
+            for(const mode of touch?['slash','button']:['slash']) {
+                await clear();await type(text);
+                const placed=await evaluate(`(()=>{const field=document.getElementById('math-expression');
+                    for(let offset=0;offset<=field.lastOffset;offset++) {
+                        if(field.getElementInfo(offset).depth!==0)continue;
+                        if(PhysicsMath.fromLatex(field.getValue(0,offset,'latex')).replace(/\\s/g,'')===${JSON.stringify(left)}) {
+                            field.position=offset;return true;
+                        }
+                    }
+                    return false;})()`);
+                assert.ok(placed,name+' cursor between factors of '+text);
+                if(mode==='button')await click('.qpc-fraction-key');else await type('/');
+                s=await state();
+                assert.equal(s.value.replace(/\s/g,''),expected,JSON.stringify(s));
+                assert.equal(s.error,'');
+                assert.ok(await evaluate("(()=>{const f=document.getElementById('math-expression');return f.getElementInfo(f.position).depth>0;})()"));
+            }
+        }
+        console.log('PASS '+name+' fraction insertion captures both sides of the caret');
         await clear();await type('GHz');const direct=(await state()).latex;
         const option=await evaluate("[...document.querySelectorAll('.autocomplete-option')].find(e=>!e.hidden&&e.querySelector('strong').textContent==='GHz')?.id");
         assert.ok(option,'Exact GHz suggestion stays available');await click('#'+option);
@@ -163,6 +188,39 @@ try {
         console.log('PASS '+name+' baseline digits stay out of the exponent');
         await clear();await type('gamma_e eq GHz/T');s=await state();assert.equal(s.error,'',JSON.stringify(s));assert.equal(s.incomplete,'false',JSON.stringify(s));assert.match(s.latex,/qpcC/);assert.ok(s.result,JSON.stringify(s));assert.ok(Number.isFinite(await evaluate(`PhysicsEngine.requestedConversion(PhysicsEngine.evaluate('gamma_e'),'frac(GHz,T)').value`)));assert.match(s.value,/eq/);
         console.log('PASS '+name+' fraction navigation, multiplication and composite unit conversion');
+        for(const [expression,value] of [['1m=cm','100cm'],['log(8,2)','3'],['erf(1)','0.842700793'],['binom(200,2)','19900'],['|-1|','1']]) {
+            await clear();await type(expression);
+            s=await state();assert.equal(s.error,'',JSON.stringify(s));
+            assert.equal(s.result,value,name+' '+expression);
+        }
+        console.log('PASS '+name+' conversion alias and scientific functions');
+        if(touch) {
+            await clear();await type('1m');
+            await click('.MLK__layer.is-visible .MLK__toolbar [data-layer]');
+            const keyboardWidth=await evaluate(`(()=>{const rowKeys=[...document.querySelectorAll('.MLK__layer.is-visible .MLK__row > div')];return {
+                keys:rowKeys.map(key=>key.innerText.trim()),shiftHidden:[...document.querySelectorAll('.MLK__layer.is-visible .MLK__shift')].every(label=>getComputedStyle(label).display==='none'),fits:rowKeys.every(key=>{
+                    const r=key.getBoundingClientRect();return r.left>=-1 && r.right<=visualViewport.width+1;
+                })
+            };})()`);
+            assert.ok(keyboardWidth.fits,name+' alphabetic keyboard fits');
+            assert.ok(keyboardWidth.keys.includes('.'));
+            assert.ok(keyboardWidth.shiftHidden,name+' alternate Shift labels are hidden');
+            assert.ok(!keyboardWidth.keys.some(key=>/[∑±≠;,]/.test(key)),JSON.stringify(keyboardWidth));
+            await tapKeyText('=');
+            assert.ok(await evaluate("!document.getElementById('autocomplete-list').hidden"),'The conversion key offers target units');
+            await tapKeyText('c');await tapKeyText('m');
+            s=await state();assert.equal(s.error,'',JSON.stringify(s));assert.equal(s.result,'100cm');
+            assert.equal((s.latex.match(/\\qpcU/g)||[]).length,2,'Both units normalize with the = alias');
+            await screenshot(name+'-alphabetic');
+            await click('#clear-expression');
+            for(const char of '|−1|')await tapKeyText(char);
+            assert.equal((await state()).result,'1',name+' absolute-value key');
+            await click('#clear-expression');await tapKeyText('1');
+            const shift=await evaluate("'#'+document.querySelectorAll('.MLK__layer.is-visible .MLK__row')[3].firstElementChild.id");
+            await click(shift);await tapKeyText('O');await tapKeyText('e');
+            assert.equal((await state()).value,'1 Oe',name+' Shift types case-sensitive unit names');
+            await click('.MLK__layer.is-visible .MLK__toolbar [data-layer]');
+        }
         if(touch)assert.equal(await evaluate('mathVirtualKeyboard.visible'),true,name+' touch keyboard');
         await geometry(name);await screenshot(name+'-feedback');
         await click('#settings-button');await evaluate("(()=>{const e=document.getElementById('setting-keyboardLayout');e.value='qwertz';e.dispatchEvent(new Event('change',{bubbles:true}));})()");
@@ -173,6 +231,8 @@ try {
         if(touch) {for(const char of '1,25*2') {if(char===',')await click('.qpc-decimal-key');else if(char==='*')await click('.qpc-multiply-key');else await tapKeyText(char);}}
         else await type('1,25*2');
         s=await state();assert.equal(s.error,'',JSON.stringify(s));assert.match(s.result,/2,5.*10/);assert.match(s.latex,/\{,\}/);
+        const decimalKey=await evaluate("mathVirtualKeyboard.normalizedLayouts[1].layers[0].rows.flat().filter(key=>key.command==='insertDecimalSeparator').map(key=>key.label)");
+        assert.deepEqual(decimalKey,[',']);
         if(name==='laptop') {
             for(const layout of ['azerty','qwerty','dvorak','qwertz']) {
                 await click('#settings-button');await evaluate(`(()=>{const e=document.getElementById('setting-keyboardLayout');e.value='${layout}';e.dispatchEvent(new Event('change',{bubbles:true}));})()`);

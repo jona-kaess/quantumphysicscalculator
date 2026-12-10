@@ -139,7 +139,7 @@
         const exact=$('result-unit-search').value.trim(), query=exact.toLowerCase(), select=$('result-unit'); select.replaceChildren();
         if(exact && currentResult) {
             try {
-                const choice=engine.requestedConversion(currentResult,exact,input.value.split(/\s+eq\s+/)[0]);
+                const choice=engine.requestedConversion(currentResult,exact,engine.splitConversion(input.value)[0]);
                 if(!choice.convertedResult && !resultChoices.some(row=>row.key===choice.key)) resultChoices.push(choice);
             } catch { /* Search terms need not be complete unit expressions. */ }
         }
@@ -170,7 +170,7 @@
         if(mathEditor?.field.dataset.parseError) {currentLatex='';currentResult=null;panel.hidden=true;$('calculator-error').textContent=mathEditor.field.dataset.parseError;refreshAnswer();return;}
         if(!text) { currentLatex=''; currentResult=null; $('calculator-error').textContent=''; $('expression-preview').hidden=true; $('input-prefixes').hidden=true; invalidate($('expression-preview')); panel.hidden=true; refreshAnswer(); return; }
         try {
-            const separator=/\s+eq(?:\s+|$)/.exec(text), expression=separator?text.slice(0,separator.index).trim():text, target=separator?text.slice(separator.index+separator[0].length).trim():null;
+            const [expression,target]=engine.splitConversion(text);
             const result=engine.evaluate(expression,$('angle-mode').value==='1'?'deg':'rad');
             const requested=target!==null?engine.requestedConversion(result,target,expression):null;
             currentResult=requested?.convertedResult||result; currentUsed=result.used; currentConversion=requested?.sourceFactor?requested:null;
@@ -297,8 +297,7 @@
         try {await navigator.clipboard.writeText(latex); status.textContent='LaTeX copied.';} catch {status.textContent='Could not copy LaTeX. Check clipboard permissions.';}
     });
     function savedResult(item) {
-        const separator=/\s+eq(?:\s+|$)/.exec(item.expression);
-        const expression=separator?item.expression.slice(0,separator.index).trim():item.expression;
+        const [expression]=engine.splitConversion(item.expression);
         const result=item.result || engine.evaluate(expression,item.angle==='deg'?'deg':'rad');
         const choices=engine.conversions(result);
         let choice=choices.find(row=>row.key===item.unit);
@@ -326,9 +325,8 @@
             restore.addEventListener('click',()=>{ closeDialogs(); input.value=item.expression; $('angle-mode').value=item.angle==='deg'?'1':'0'; $('angle-label').textContent=item.angle==='deg'?'Deg':'Rad'; selectedUnit=item.unit||''; manualUnit=!!selectedUnit; $('result-unit-search').value=''; update(); input.focus();});
             remove.addEventListener('click',()=>{entries.splice(index,1); if(!writeStorage(savedKey,entries)) $('action-status').textContent='Could not update browser storage.'; renderSaved();}); row.append(restore,useResult,remove); list.append(row);
             try {
-                const match=/\s+eq\s+([A-Za-z0-9µ_/*^().\-\s]+)$/.exec(item.expression);
-                const expression=match?item.expression.slice(0,match.index):item.expression;
-                const suffix=match?`\\;\\mathrm{eq}\\;\\mathrm{${match[1].replaceAll('_','\\_').replace(/\s+/g,'\\,')}}`:'';
+                const [expression,target]=engine.splitConversion(item.expression);
+                const suffix=target?`\\;\\mathrm{eq}\\;${engine.formatExpression(target)}`:'';
                 renderMath(formula,engine.formatExpression(expression)+suffix);
             } catch { /* Keep the original text for entries that cannot be parsed. */ }
             try {
@@ -419,4 +417,5 @@
     renderSaved();
     highlightExpression();
     refreshAnswer();
+    if(document.activeElement===document.body) input.focus({preventScroll:true});
 })();

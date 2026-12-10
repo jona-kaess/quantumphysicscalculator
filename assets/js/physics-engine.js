@@ -10,7 +10,7 @@
         area:[2,0,0,0,0,0,0], volume:[3,0,0,0,0,0,0], wavenumber:[-1,0,0,0,0,0,0],
         momentum:[1,1,-1,0,0,0,0], 'action / angular momentum':[2,1,-1,0,0,0,0],
         capacitance:[-2,-1,4,2,0,0,0], inductance:[2,1,-2,-2,0,0,0], conductance:[-2,-1,3,2,0,0,0],
-        'magnetic flux':[2,1,-2,-1,0,0,0], 'electric field strength':[1,1,-3,-1,0,0,0],
+        'magnetic flux':[2,1,-2,-1,0,0,0], 'magnetic moment':[2,0,0,1,0,0,0], 'electric field strength':[1,1,-3,-1,0,0,0],
         'magnetic field strength':[-1,0,0,1,0,0,0], 'mass density':[-3,1,0,0,0,0,0],
         'charge density':[-3,0,1,1,0,0,0], 'surface charge density':[-2,0,1,1,0,0,0],
         'current density':[-2,0,0,1,0,0,0], 'energy density':[-1,1,-2,0,0,0,0],
@@ -31,6 +31,16 @@
     unit('P','poise (CGS)','Dynamic viscosity',0.1,'scalar',{dim:[-1,1,-1,0,0,0,0]});
     unit('St','stokes (CGS)','Kinematic viscosity',1e-4,'scalar',{dim:[2,0,-1,0,0,0,0]});
     unit('Mx','maxwell (CGS)','Magnetic flux',1e-8,'magnetic flux');
+    // NIST SP 811, Appendix B; NBS SP 696 for Gaussian magnetic moment.
+    unit('Oe','oersted (CGS)','Magnetic field strength',1000/(4*Math.PI),'magnetic field strength');
+    unit('emu','electromagnetic unit of magnetic moment (erg/G)','Magnetic moment',1e-3,'magnetic moment');
+    unit('abA','abampere (CGS electromagnetic)','Current',10,'current');
+    unit('abV','abvolt (CGS electromagnetic)','Voltage',1e-8,'voltage');
+    unit('statC','statcoulomb (CGS electrostatic)','Charge',1/(10*C),'charge');
+    unit('Ah','ampere-hour','Charge',3600,'charge');
+    unit('b','barn','Area',1e-28,'area');
+    unit('mb','millibarn','Area',1e-31,'area');
+    unit('Ci','curie','Radioactivity',3.7e10,'frequency');
     unit('G','gauss','Magnetic field',1e-4,'magnetic'); unit('gauss','gauss','Magnetic field',1e-4,'magnetic'); unit('cal','calorie (thermochemical)','Energy',4.184,'energy'); unit('kcal','kilocalorie (thermochemical)','Energy',4184,'energy'); unit('Wh','watt-hour','Energy',3600,'energy'); unit('kWh','kilowatt-hour','Energy',3.6e6,'energy');
     unit('bar','bar','Pressure',1e5,'pressure'); unit('atm','standard atmosphere','Pressure',101325,'pressure'); unit('torr','torr','Pressure',101325/760,'pressure'); unit('psi','pound-force per square inch','Pressure',6894.757293168,'pressure');
     unit('in','inch','Length',0.0254,'length'); unit('ft','foot','Length',0.3048,'length'); unit('yd','yard','Length',0.9144,'length'); unit('mi','mile','Length',1609.344,'length'); unit('angstrom','ångström','Length',1e-10,'length');
@@ -52,6 +62,7 @@
     const prefixes={Q:1e30,R:1e27,Y:1e24,Z:1e21,E:1e18,P:1e15,T:1e12,G:1e9,M:1e6,k:1e3,h:1e2,da:1e1,d:1e-1,c:1e-2,m:1e-3,u:1e-6,mu:1e-6,µ:1e-6,n:1e-9,p:1e-12,f:1e-15,a:1e-18,z:1e-21,y:1e-24,r:1e-27,q:1e-30};
     const prefixNames={Q:'quetta',R:'ronna',Y:'yotta',Z:'zetta',E:'exa',P:'peta',T:'tera',G:'giga',M:'mega',k:'kilo',h:'hecto',da:'deca',d:'deci',c:'centi',m:'milli',u:'micro',mu:'micro',µ:'micro',n:'nano',p:'pico',f:'femto',a:'atto',z:'zepto',y:'yocto',r:'ronto',q:'quecto'};
     const prefixable=['m','s','g','Hz','J','eV','W','Pa','A','V','N','T','C','K','L','l','mol','cd','F','H','S','Wb','Bq','Gy','Sv','lm','lx','kat','cal','rad_s','Hz_energy','rad_s_energy','K_energy','T_energy'];
+    prefixable.push('G','Oe','emu','Ah','Ci');
     for (const base of prefixable) for(const [p,f] of Object.entries(prefixes)) {
         const key=p+base; if (!U[key]) U[key]={...U[base],symbol:key,name:prefixNames[p]+U[base].name,factor:U[base].factor*f,prefix:p,base};
     }
@@ -112,9 +123,15 @@
         if(!U[short] && !constants[short]) legacyAliases[short]=symbol;
     }
     for(const [symbol,constant] of Object.entries(constants)) if(!constant.source) constant.source=symbol==='pi'?'Mathematical constant':'SciPy 1.14.1 / CODATA 2018';
-    const FUNCTIONS={frac:'Fraction (numerator, denominator)',sqrt:'Square root',sin:'Sine',cos:'Cosine',tan:'Tangent',asin:'Inverse sine',acos:'Inverse cosine',atan:'Inverse tangent',sinh:'Hyperbolic sine',cosh:'Hyperbolic cosine',tanh:'Hyperbolic tangent',ln:'Natural logarithm',log:'Base-10 logarithm',exp:'Exponential',abs:'Absolute value',re:'Real part',im:'Imaginary part',Re:'Real part',Im:'Imaginary part',conj:'Complex conjugate',arg:'Complex argument',Arg:'Complex argument',floor:'Round down',ceil:'Round up',factorial:'Factorial',mod:'Remainder (two arguments)',pow:'Power (two arguments)',recip:'Reciprocal',percent:'Percentage',tenpow:'10 to the power'};
+    const FUNCTIONS={frac:'Fraction (numerator, denominator)',sqrt:'Square root',sin:'Sine',cos:'Cosine',tan:'Tangent',asin:'Inverse sine',acos:'Inverse cosine',atan:'Inverse tangent',sinh:'Hyperbolic sine',cosh:'Hyperbolic cosine',tanh:'Hyperbolic tangent',ln:'Natural logarithm',log:'Logarithm (x, optional base; default 10)',exp:'Exponential',erf:'Error function',abs:'Absolute value |x|',re:'Real part',im:'Imaginary part',Re:'Real part',Im:'Imaginary part',conj:'Complex conjugate',arg:'Complex argument',Arg:'Complex argument',floor:'Round down',ceil:'Round up',factorial:'Factorial',binom:'Binomial coefficient (n, k)',nCr:'Binomial coefficient (n, r)',mod:'Remainder (two arguments)',pow:'Power (two arguments)',recip:'Reciprocal',percent:'Percentage',tenpow:'10 to the power'};
+    const functionArity={frac:2,mod:2,pow:2,binom:2,nCr:2};
     const same=(a,b)=>a.every((v,i)=>Math.abs(v-b[i])<1e-10);
     const scalar=d=>same(d,D.scalar);
+    function splitConversion(text) {
+        const separator=/\s+eq(?:\s+|$)|^eq\s+|=/.exec(text);
+        if(!separator)return [text.trim(),null];
+        return [text.slice(0,separator.index).trim(),text.slice(separator.index+separator[0].length).trim()];
+    }
     function tokenize(text) {
         const result=[]; let i=0;
         while(i<text.length) {
@@ -123,7 +140,7 @@
             if(num) { result.push({type:'number',value:num[0],start:i,end:i+num[0].length}); i+=num[0].length; continue; }
             if(ident) { result.push({type:'name',value:ident[0],start:i,end:i+ident[0].length}); i+=ident[0].length; continue; }
             if(rest.startsWith('**')) {result.push({type:'^',value:'^',start:i,end:i+2}); i+=2; continue;}
-            if('+-*/^(),!%'.includes(text[i])) {result.push({type:text[i],value:text[i],start:i,end:i+1}); i++; continue;}
+            if('+-*/^(),!%|'.includes(text[i])) {result.push({type:text[i],value:text[i],start:i,end:i+1}); i++; continue;}
             throw Error(`Unexpected character “${text[i]}”.`);
         }
         return result;
@@ -144,14 +161,21 @@
             if(t.type==='name' && t.value==='euler') return {kind:'euler'};
             if(t.type==='name') {const symbol=U[t.value]?t.value:(legacyAliases[t.value]||t.value); if(!U[symbol]&&!constants[symbol]) throw Error(`Unknown symbol “${t.value}”. Use uppercase E for scientific notation.`); if(constants[symbol]) used.add(symbol); for(const key of U[symbol]?.constants||[]) used.add(key); if(U[symbol]?.prefix) usedPrefixes.set(U[symbol].prefix,Math.round(Math.log10(prefixes[U[symbol].prefix]))); return {kind:U[symbol]?'unit':'constant',text:symbol};}
             if(t.type==='(') {const node=add(); if(!peek()||take().type!==')') throw Error('Missing closing parenthesis.'); return {kind:'group',child:node};}
+            if(t.type==='|') {
+                const child=add(true);
+                if(peek()?.type!=='|')throw Error('Missing closing absolute-value bar.');
+                take();
+                return {kind:'function',name:'abs',args:[child]};
+            }
             throw Error(`Expected a number, unit, constant or parenthesis.`);
         }
         function power() { let n=primary(); while(peek() && ['!','%'].includes(peek().type)) n={kind:'postfix',op:take().type,child:n}; if(peek()?.type==='^') {take(); n={kind:'^',left:n,right:unary()};} return n; }
         function unary() {if(peek()?.type==='-'||peek()?.type==='+') {const op=take().type; return {kind:'unary',op,child:unary()};} return power();}
-        function multiply() {
+        function multiply(stopAtBar) {
             let n=unary();
-            while(peek() && (['*','/','number','name','('].includes(peek().type))) {
-                const implicit=['number','name','('].includes(peek().type), op=implicit?'*':take().type;
+            const implicitFactors=stopAtBar?['number','name','(']:['number','name','(','|'];
+            while(peek() && (['*','/'].includes(peek().type) || implicitFactors.includes(peek().type))) {
+                const implicit=implicitFactors.includes(peek().type), op=implicit?'*':take().type;
                 let right=unary();
                 // A unit touching a denominator's number belongs to that quantity:
                 // 5V / 10A = 5V / (10 A), while 5V / 10 A = (5V / 10) * A.
@@ -163,8 +187,34 @@
             }
             return n;
         }
-        function add() {let n=multiply(); while(peek() && ['+','-'].includes(peek().type)) {const op=take().type;n={kind:op,left:n,right:multiply()};}return n;}
+        function add(stopAtBar=false) {let n=multiply(stopAtBar); while(peek() && ['+','-'].includes(peek().type)) {const op=take().type;n={kind:op,left:n,right:multiply(stopAtBar)};}return n;}
         if(!tokens.length) throw Error('Enter an expression to get started.'); const tree=add(); if(pos<tokens.length) throw Error('Unexpected closing parenthesis.'); return {tree,used:[...used],usedPrefixes:[...usedPrefixes].map(([symbol,power])=>({symbol,power}))};
+    }
+    function errorFunction(value) {
+        const x=Math.abs(value);
+        if(x>=6)return Math.sign(value); // Beyond this, erf rounds to ±1.
+        const squared=x*x;
+        // Positive-term expansion of exp(x²) · erf(x) avoids cancellation.
+        let term=1,sum=1;
+        for(let n=1;term>Number.EPSILON*sum;n++) {
+            term*=2*squared/(2*n+1);
+            sum+=term;
+        }
+        const magnitude=(2*x/Math.sqrt(Math.PI))*Math.exp(-squared)*sum;
+        return Math.sign(value)*Math.min(1,magnitude);
+    }
+    function binomial(n,k) {
+        if(!Number.isSafeInteger(n) || !Number.isSafeInteger(k) || n<0 || k<0) {
+            throw Error('Binomial coefficients require nonnegative safe integers.');
+        }
+        if(k>n)return 0;
+        k=Math.min(k,n-k);
+        let value=1n;
+        for(let i=1;i<=k;i++) {
+            value=value*BigInt(n-k+i)/BigInt(i);
+            if(!Number.isFinite(Number(value)))throw Error('Binomial coefficient is too large.');
+        }
+        return Number(value);
     }
     function evaluateNode(n, angleMode='rad') {
         const evaluateChild=node=>evaluateNode(node,angleMode);
@@ -177,8 +227,9 @@
         if(n.kind==='euler') return number(Math.E);
         if(n.kind==='postfix') return evaluateChild({kind:'function',name:n.op==='!'?'factorial':'percent',args:[n.child]});
         if(n.kind==='function') {
-            const expected=['mod','pow','frac'].includes(n.name)?2:1;
-            if(n.args.length!==expected) throw Error(`${n.name} expects ${expected} argument${expected===1?'':'s'}.`);
+            const expected=functionArity[n.name] || 1;
+            if(n.name==='log' && (n.args.length<1 || n.args.length>2))throw Error('log expects one or two arguments.');
+            if(n.name!=='log' && n.args.length!==expected) throw Error(`${n.name} expects ${expected} argument${expected===1?'':'s'}.`);
             const a=evaluateChild(n.args[0]), ai=imaginary(a), dimless=scalar(a.dim), out=(v,i=0,dim=D.scalar)=>number(v,i,dim);
             if(a.absolute||a.absoluteUnit||a.wavelengthUnit) throw Error('Functions cannot be applied to absolute temperature or wavelength units.');
             if(n.name==='sqrt') {const [r,i]=cpow(a,number(0.5)); return out(r,i,a.dim.map(d=>d/2));}
@@ -193,6 +244,27 @@
             if(n.name==='frac') return evaluateChild({kind:'/',left:n.args[0],right:n.args[1]});
             if(n.name==='mod') {const b=evaluateChild(n.args[1]); if(!same(a.dim,b.dim)||ai||imaginary(b)) throw Error('mod requires real arguments with matching dimensions.'); if(!b.value) throw Error('Division by zero.'); return out(a.value%b.value,0,a.dim);}
             if(!dimless) throw Error(`${n.name} requires a dimensionless argument.`);
+            if(n.name==='erf') {
+                if(ai)throw Error('erf requires a real argument.');
+                return out(errorFunction(a.value));
+            }
+            if(n.name==='binom'||n.name==='nCr') {
+                const b=evaluateChild(n.args[1]);
+                if(ai||imaginary(b)||!scalar(b.dim))throw Error('Binomial coefficients require real, dimensionless arguments.');
+                return out(binomial(a.value,b.value));
+            }
+            if(n.name==='ln'||n.name==='log') {
+                if(!a.value&&!ai)throw Error('Logarithm of zero is undefined.');
+                let base=n.name==='log'?Math.LN10:1;
+                if(n.args.length===2) {
+                    const b=evaluateChild(n.args[1]);
+                    if(!scalar(b.dim)||imaginary(b)||!Number.isFinite(b.value)||b.value<=0||b.value===1) {
+                        throw Error('The logarithm base must be positive, real, dimensionless and different from 1.');
+                    }
+                    base=Math.log(b.value);
+                }
+                return out(Math.log(Math.hypot(a.value,ai))/base,Math.atan2(ai||0,a.value)/base);
+            }
             if(n.name==='factorial') {if(ai||!Number.isInteger(a.value)||a.value<0||a.value>170) throw Error('Factorial requires an integer from 0 to 170.'); let v=1; for(let i=2;i<=a.value;i++)v*=i; return out(v);}
             if(['floor','ceil'].includes(n.name)) {if(ai) throw Error(`${n.name} requires a real argument.`);return out(Math[n.name](a.value));}
             if(['asin','acos','atan'].includes(n.name)) {if(ai) throw Error(`${n.name} currently requires a real argument.`); const v=Math[n.name](a.value);if(!Number.isFinite(v)) throw Error(`${n.name} argument is outside its real domain.`);return out(v*(angleMode==='deg'?180/Math.PI:1));}
@@ -208,7 +280,6 @@
             const sinh=[Math.sinh(x)*Math.cos(y),Math.cosh(x)*Math.sin(y)], cosh=[Math.cosh(x)*Math.cos(y),Math.sinh(x)*Math.sin(y)];
             if(n.name==='sin') return out(...sin); if(n.name==='cos') return out(...cos); if(n.name==='tan') return out(...divide(number(...sin),number(...cos)));
             if(n.name==='sinh') return out(...sinh); if(n.name==='cosh') return out(...cosh); if(n.name==='tanh') return out(...divide(number(...sinh),number(...cosh)));
-            if(n.name==='ln'||n.name==='log') {if(!x&&!y) throw Error('Logarithm of zero is undefined.'); const base=n.name==='log'?Math.LN10:1; return out(Math.log(Math.hypot(x,y))/base,Math.atan2(y||0,x)/base);}
             if(n.name==='exp'||n.name==='tenpow') {const scale=n.name==='tenpow'?Math.LN10:1, r=Math.exp(x*scale); return out(r*Math.cos(y*scale),r*Math.sin(y*scale));}
             throw Error(`Unsupported function ${n.name}.`);
         }
@@ -392,12 +463,12 @@
     }
     // Highlight independently of parsing so partially typed expressions remain usable.
     function highlightTokens(text) {
-        const pattern=/(?:\d+(?:\.\d*)?|\.\d+)(?:E[+-]?\d+)?|[A-Za-zµ_][A-Za-z0-9µ_]*|[()]/g;
+        const pattern=/(?:\d+(?:\.\d*)?|\.\d+)(?:E[+-]?\d+)?|[A-Za-zµ_][A-Za-z0-9µ_]*|[()=]/g;
         const parts=[], parentheses=[]; let end=0, match, previousType='plain';
         while((match=pattern.exec(text))) {
             if(match.index>end) parts.push({text:text.slice(end,match.index),type:'plain'});
             const symbol=match[0];
-            let type=symbol==='eq'?'operator':Object.hasOwn(FUNCTIONS,symbol)?'function':Object.hasOwn(U,symbol)?'unit':Object.hasOwn(constants,symbol)||['i','euler'].includes(symbol)?'constant':'plain';
+            let type=['eq','='].includes(symbol)?'operator':Object.hasOwn(FUNCTIONS,symbol)?'function':Object.hasOwn(U,symbol)?'unit':Object.hasOwn(constants,symbol)||['i','euler'].includes(symbol)?'constant':'plain';
             if(symbol==='(') {const isFunction=previousType==='function' && /^\s*$/.test(text.slice(end,match.index)); parentheses.push(isFunction); if(isFunction) type='function';}
             else if(symbol===')' && parentheses.pop()) type='function';
             parts.push({text:symbol,type}); previousType=symbol==='('||symbol===')'?'plain':type; end=pattern.lastIndex;
@@ -407,13 +478,14 @@
     }
     function completions(text, cursor) {
         const before=text.slice(0,cursor), token=before.match(/[A-Za-zµ_][A-Za-z0-9µ_]*$/);
-        if(!token && /(?:^|\s)eq\s+$/.test(before)) {
+        const [,target]=splitConversion(before);
+        if(target==='') {
             const common=['eV','J','Hz','rad_s','K','T','m','s'];
             return {start:cursor,end:cursor,items:common.map(symbol=>({...U[symbol],type:'unit'}))};
         }
         if(!token) return {start:cursor,end:cursor,items:[]};
         const unitItems=Object.values(U).map(u=>({symbol:u.symbol,name:u.name,type:'unit'}));
-        const afterEq=/(?:^|\s)eq\s+[A-Za-zµ_][A-Za-z0-9µ_]*$/.test(before);
+        const afterEq=target!==null && /^[A-Za-zµ_][A-Za-z0-9µ_]*$/.test(target);
         const pool=afterEq?unitItems:[...constantItems(),...Object.entries(FUNCTIONS).map(([symbol,name])=>({symbol,name,type:'function'})),{symbol:'eq',name:'Convert result to a unit',type:'operator'},{symbol:'i',name:'Imaginary unit',type:'constant'},{symbol:'euler',name:'Euler number',type:'constant'},...unitItems];
         const items=searchItems(pool,token[0]);
         const remainder=text.slice(cursor).match(/^[A-Za-z0-9µ_]*/)[0];
@@ -450,5 +522,5 @@
         const [prefix,power]=found; return {value:choice.value/10**power,imag:(choice.imag||0)/10**power,label:prefix+choice.label,power,prefix};
     }
     function formatExpression(text) {return latex(parse(text).tree);}
-    return {units:U,constants,functions:FUNCTIONS,dimensions:D,parse,ungroup,evaluate,formatExpression,conversions,requestedConversion,dimensionName,searchItems,constantItems,highlightTokens,completions,chooseDefault,scaledChoice};
+    return {units:U,constants,functions:FUNCTIONS,functionArity,dimensions:D,parse,ungroup,splitConversion,evaluate,formatExpression,conversions,requestedConversion,dimensionName,searchItems,constantItems,highlightTokens,completions,chooseDefault,scaledChoice};
 });

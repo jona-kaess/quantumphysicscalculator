@@ -21,6 +21,12 @@
         return name?'\\'+name+' ':symbol;
     }
     const functionNameLatex=name=>`\\textcolor{#efc18d}{\\operatorname{${name}}}`;
+    const alphabeticRows={
+        qwerty:['qwertyuiop','asdfghjkl','zxcvbnm'],
+        qwertz:['qwertzuiop','asdfghjkl','yxcvbnm'],
+        azerty:['azertyuiop','qsdfghjklm','wxcvbn'],
+        dvorak:['pyfgcrl','aoeuidhtns','qjkxbmwvz']
+    };
     const knownNames=[...Object.keys(engine.constants),...Object.keys(engine.units),...Object.keys(engine.functions),'eq','euler'];
     function nodeLatex(node) {
         if(node.kind==='constant') return symbolLatex(node.text,'C');
@@ -38,6 +44,7 @@
             const args=node.args.map(nodeLatex);
             if(node.name==='frac') return `\\frac{${args[0]}}{${args[1]}}`;
             if(node.name==='sqrt') return `\\sqrt{${args[0]}}`;
+            if(node.name==='abs') return `\\left|${args[0]}\\right|`;
             return `${functionNameLatex(node.name)}\\left(${args.join(',')}\\right)`;
         }
         if(node.kind==='/') return `\\frac{${nodeLatex(node.left)}}{${nodeLatex(node.right)}}`;
@@ -46,8 +53,8 @@
     }
     function toLatex(source,options={}) {
         if(!source.trim()) return '';
-        const eq=/\s+eq(?:\s+|$)/.exec(source);
-        if(eq) return toLatex(source.slice(0,eq.index),options)+'\\;\\operatorname{eq}\\;'+toLatex(source.slice(eq.index+eq[0].length),options);
+        const [expression,target]=engine.splitConversion(source);
+        if(target!==null) return toLatex(expression,options)+'\\;\\operatorname{eq}\\;'+toLatex(target,options);
         try {const latex=nodeLatex(engine.parse(source).tree);return options.decimalSeparator===','?latex.replace(/\.(?=\d)/g,'{,}'):latex;}
         catch {return source.replaceAll('\\','\\backslash ').replaceAll('*','\\cdot ').replaceAll('%','\\%');}
     }
@@ -75,7 +82,7 @@
                 return /^[-+]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(value)?'^'+value+' ':'^('+value+')';
             }
             if(c==='_') return '_'+group().replace(/[()\s]/g,'');
-            if(c!=='\\') return ({'−':'-','×':'*','÷':'/','⁄':'/','ℏ':'hbar','π':'pi','α':'alpha','µ':'mu',';':','})[c]||c;
+            if(c!=='\\') return ({'−':'-','×':'*','÷':'/','⁄':'/','ℏ':'hbar','π':'pi','α':'alpha','µ':'mu',';':',','=':' eq '})[c]||c;
             const match=latex.slice(pos).match(/^[A-Za-z]+/);
             if(!match) {const escaped=latex[pos++]||'';return [',',';',':',' ','!'].includes(escaped)?(escaped==='!'?'':' '):escaped;}
             const command=match[0];pos+=command.length;
@@ -84,6 +91,7 @@
             if(symbols.has(command)) return ' '+symbols.get(command)+' ';
             if(['left','right','mleft','mright','big','Big','bigl','bigr','displaystyle','textstyle'].includes(command)) {if(latex[pos]==='.')pos++;return '';}
             if(['frac','dfrac','tfrac'].includes(command)) {const numerator=group(),denominator=group();return `frac(${numerator},${denominator})`;}
+            if(['binom','dbinom','tbinom'].includes(command)) {const n=group(),k=group();return `binom(${n},${k})`;}
             if(command==='sqrt') {if(latex[pos]==='[')throw Error('Use a power for roots other than square roots.');return 'sqrt('+group()+')';}
             if(['mathrm','mathit','mathbf','mathsf','mathtt','operatorname','text','textnormal','mbox'].includes(command)) {const value=group();return value==='eq'?' eq ':value;}
             if(['textcolor','colorbox','class','htmlClass','htmlData'].includes(command)) {group();return group();}
@@ -96,6 +104,7 @@
             if(command==='rparen') return ')';
             if(command==='lbrack') return '(';
             if(command==='rbrack') return ')';
+            if(['vert','lvert','rvert'].includes(command)) return '|';
             if(command==='exponentialE') return 'euler';
             if(command==='imaginaryI') return 'i';
             if(command==='bar') return group()+'_bar';
@@ -158,8 +167,16 @@
         let source=input.value, syncing=false, captured=null;
         let preferences=options;
         function configureKeyboard() {
-            MathfieldElement.decimalSeparator=preferences.decimalSeparator || '.';
-            window.mathVirtualKeyboard.alphabeticLayout=preferences.keyboardLayout || 'qwertz';
+            const decimal=preferences.decimalSeparator || '.';
+            const layout=preferences.keyboardLayout || 'qwertz';
+            MathfieldElement.decimalSeparator=decimal;
+            window.mathVirtualKeyboard.alphabeticLayout=layout;
+            const letters=alphabeticRows[layout].map(row=>[...row].map(letter=>({
+                label:letter,key:letter,class:'hide-shift',shift:{label:letter.toUpperCase(),key:letter.toUpperCase()}
+            })));
+            // Shift still supplies capitals for case-sensitive unit names.
+            letters[2].unshift('[shift]');
+            letters[2].push('[backspace]');
             window.mathVirtualKeyboard.layouts=[{
                 label:'123',tooltip:'Calculator',rows:[
                     ['7','8','9',{latex:'\\frac{#?}{#?}',class:'qpc-fraction-key',command:['insert','\\frac{#@}{#?}',{selectionMode:'placeholder'}]},{latex:'\\sqrt{#0}'},'[backspace]'],
@@ -168,7 +185,15 @@
                     ['0',{label:preferences.decimalSeparator || '.',class:'qpc-decimal-key',command:'insertDecimalSeparator'},'+',{latex:'\\times10^{#?}',class:'qpc-exponent-key'},'[left]','[right]'],
                     [{label:'ℏ',insert:symbolLatex('hbar','C')},{label:'eq',insert:'\\;\\operatorname{eq}\\;'}, {label:preferences.decimalSeparator===','?';':',',insert:','},{label:'⇥',class:'qpc-next-key',command:'moveToNextPlaceholder'},{label:'⌫',command:'deleteBackward'},'[hide-keyboard]']
                 ]
-            },'alphabetic'];
+            },{
+                label:'abc',tooltip:'Letters and unit symbols',rows:[
+                    [...'1234567890'].map(digit=>({label:digit,insert:digit})),
+                    ...letters,
+                    ['-','+',{label:'=',insert:'='},'(',')',{label:'_',key:'_'},{label:'|',insert:'|'},
+                        {label:decimal,command:'insertDecimalSeparator'},
+                        {label:'␣',insert:'\\;'},'[left]','[right]']
+                ]
+            }];
         }
         configureKeyboard();
         field.macros={...field.macros,...macros};
@@ -224,8 +249,13 @@
                 for(let start=end-1;start>=first;start--) {
                     const latex=field.getValue(start,end,'latex');
                     if(/\\[;, :]/.test(latex))break;
-                    let word;try {word=fromLatex(latex).replace(/\s/g,'');} catch {continue;}
-                    if(/[+*/(),^=;\-]/.test(word))break;
+                    let word;
+                    try {
+                        const text=fromLatex(latex);
+                        if(/(?:^|\s)eq\s/.test(text))break;
+                        word=text.replace(/\s/g,'');
+                    } catch {continue;}
+                    if(/[+*/(),^=;|\-]/.test(word))break;
                     if(!/^[A-Za-zµ][A-Za-z0-9µ_]*$/.test(word))continue;
                     if(/[A-Za-zµ_]/.test(start>0?atomLetter(start-1,start):''))continue;
                     candidate={start,end,word,latex};
@@ -332,11 +362,10 @@
             const range=nameAtCaret();
             const {start=field.position,end=field.position,word=''}=range || {};
             let prefix='';try {prefix=fromLatex(before);} catch {return {items:[]};}
-            if(!/^[A-Za-zµ][A-Za-z0-9µ_]*$/.test(word)) {
-                if(/(?:^|\s)eq$/.test(prefix)) return {...engine.completions('eq ',3),mathStart:field.position,mathEnd:field.position};
-                return {items:[]};
-            }
-            const context=/(?:^|\s)eq\s+\S*$/.test(prefix)?'eq '+word:word;
+            const [,target]=engine.splitConversion(prefix);
+            if(target==='')return {...engine.completions(prefix,prefix.length),mathStart:field.position,mathEnd:field.position};
+            if(!/^[A-Za-zµ][A-Za-z0-9µ_]*$/.test(word))return {items:[]};
+            const context=target!==null?'eq '+word:word;
             return {...engine.completions(context,context.length),mathStart:start,mathEnd:end};
         }
         function insertItem(item,range) {
@@ -349,32 +378,49 @@
             else if(item.type==='operator')tex='\\;\\operatorname{eq}\\;';
             else if(item.symbol==='sqrt')tex=`\\sqrt{${argument}}`;
             else if(item.symbol==='frac')tex=`\\frac{${argument}}{#?}`;
-            else if(item.type==='function')tex=`${functionNameLatex(item.symbol)}\\left(${argument}${!item.typed && ['mod','pow'].includes(item.symbol)?',#?':''}\\right)`;
+            else if(item.symbol==='abs')tex=`\\left|${argument}\\right|`;
+            else if(item.type==='function')tex=`${functionNameLatex(item.symbol)}\\left(${argument}${!item.typed && engine.functionArity[item.symbol]===2?',#?':''}\\right)`;
             else tex=item.symbol==='euler'?'\\operatorname{euler}':item.symbol;
             field.insert(tex,{format:'latex',selectionMode:'placeholder',focus:true});captured=null;readField();
         }
-        function insertFraction() {
-            if(field.selection.ranges.every(([start,end])=>start===end)) {
-                const end=field.position;
-                let start=end;
-                function factor(node) {
-                    if(node.kind==='*')return node.implicit && factor(node.left) && factor(node.right);
-                    return ['number','constant','unit','imaginary','euler','group','function','unary','postfix','^'].includes(node.kind);
-                }
-                // Explicitly select the previous factor, including entire macro
-                // branches and an adjacent coefficient. MathLive's #@ skips macros.
-                const first=branchStart(end),depth=field.getElementInfo(end)?.depth || 0;
-                for(let offset=end-1;offset>=first;offset--) {
-                    const latex=field.getValue(offset,end,'latex');
-                    try {if(field.getElementInfo(offset+1)?.depth<=depth && /^[+*/=,\-]$/.test(fromLatex(field.getValue(offset,offset+1,'latex'))))break;} catch {}
-                    let tree;try {tree=engine.parse(fromLatex(latex)).tree;} catch {continue;}
-                    if(factor(tree) && !/\\[;, :]/.test(field.getValue(offset,offset+1,'latex')))start=offset;
-                }
-                if(start<end)field.selection={ranges:[[start,end]],direction:'forward'};
+        function isImplicitFactor(node) {
+            if(node.kind==='*')return node.implicit && isImplicitFactor(node.left) && isImplicitFactor(node.right);
+            return !['+','-','/'].includes(node.kind);
+        }
+        function fractionBoundary(position,direction) {
+            const depth=field.getElementInfo(position)?.depth || 0;
+            let boundary=position;
+            // Read only complete atoms in this branch, including macros and
+            // adjacent implicit factors, but never cross a top-level operator.
+            for(let offset=position+direction;offset>=0 && offset<=field.lastOffset;offset+=direction) {
+                const info=field.getElementInfo(offset);
+                if(info.depth<depth || (!info.latex && info.depth===depth && direction>0))break;
+                const atom=direction<0?field.getElementInfo(offset+1):info;
+                try {
+                    if(atom.depth===depth && /^(?:[+*/=,\-]|eq)$/.test(fromLatex(atom.latex)))break;
+                    if(info.depth!==depth || /^\\[;, :]/.test(atom.latex))continue;
+                    const latex=field.getValue(Math.min(position,offset),Math.max(position,offset),'latex');
+                    if(isImplicitFactor(engine.parse(fromLatex(latex)).tree))boundary=offset;
+                } catch { /* Partial macro or incomplete factor: try the next boundary. */ }
+                if(!info.latex && info.depth===depth)break;
             }
+            return boundary;
+        }
+        function insertFraction() {
             const selected=field.selection.ranges.some(([start,end])=>start!==end);
-            const numerator=selected?field.selection.ranges.map(([start,end])=>field.getValue(Math.min(start,end),Math.max(start,end),'latex')).join(''):'#?';
-            field.insert('\\frac{'+numerator+'}{#?}',{format:'latex',selectionMode:'placeholder',focus:true});
+            let numerator='#?',denominator='#?';
+            if(selected) {
+                numerator=field.selection.ranges.map(([start,end])=>field.getValue(Math.min(start,end),Math.max(start,end),'latex')).join('');
+            } else {
+                const position=field.position;
+                const start=fractionBoundary(position,-1),end=fractionBoundary(position,1);
+                if(start<position)numerator=field.getValue(start,position,'latex');
+                if(end>position)denominator=field.getValue(position,end,'latex');
+                field.selection={ranges:[[start,end]],direction:'forward'};
+            }
+            const filled=numerator!=='#?' && denominator!=='#?';
+            field.insert(`\\frac{${numerator}}{${denominator}}`,{format:'latex',selectionMode:filled?'after':'placeholder',focus:true});
+            if(filled)field.executeCommand('moveToPreviousChar');
             readField();
         }
         function closeFunction() {
@@ -382,7 +428,7 @@
             for(let level=0;level<20;level++) {
                 const current=field.getElementInfo(field.position),next=field.getElementInfo(field.position+1);
                 if(!next || !current || next.depth>=current.depth)break;
-                if(/\\(?:sqrt|left\()/.test(next.latex)) {
+                if(/\\(?:sqrt|left[|(])/.test(next.latex)) {
                     field.executeCommand('moveAfterParent');readField();return true;
                 }
                 if(!/\\frac/.test(next.latex))break;
@@ -393,7 +439,7 @@
         field.addEventListener('beforeinput',event=>{
             if(syncing)return;
             if(event.data===')' && closeFunction())event.preventDefault();
-            else if(event.data==='\\frac{#@}{#?}') {
+            else if(event.data==='\\frac{#@}{#?}' || event.data==='/') {
                 event.preventDefault();setTimeout(insertFraction,0);
             } else if(['(','\\left(\\right?','\\left(\\right)'].includes(event.data)) {
                 const range=nameAtCaret();

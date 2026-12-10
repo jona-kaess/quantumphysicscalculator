@@ -62,11 +62,14 @@ editor displays editable fractions, powers, subscripts and constant symbols, and
 can be expanded; unit conversion, symbol browsing,
 saved calculations and examples open in dialogs. Tap **Done** to dismiss the
 calculator keyboard and access the bottom navigation. The alphabetic tab retains
-the type-and-select workflow for constants, units and functions. There is one
-unified keyboard with fractions, powers, scientific notation and field navigation.
-Both physical `/` and the fraction key capture the preceding term, including
-constant symbols, units and adjacent coefficients, as the numerator and select
-the denominator. `*` multiplies. Complete typed constant and unit names use the
+the type-and-select workflow for constants, units and functions. Shift types
+capitals for case-sensitive symbols without displaying alternate symbols on the
+unshifted keys. Only the active decimal separator is shown on the alphabetic tab.
+Both physical `/` and the fraction key capture adjacent terms on either side
+of the cursor, including constants, units and coefficients. For example, press
+`/` between the digits of `45` to make the fraction 4 over 5. If there is no
+following term, the denominator starts empty. `*` multiplies; `=` is an alias
+for unit conversion with `eq`, e.g. `1 m = cm`. Complete typed names use the
 same mathematical symbols and colors as selected suggestions; function names
 become upright operators, with `sqrt(` opening an editable root. Recognized
 prefixes can still be extended, for example `G` to `GHz` and `sin` to `sinh`.
@@ -155,6 +158,16 @@ PWA, maskable, legacy Android, adaptive and monochrome assets. This maintenance
 script needs ImageMagick's `convert` command and no additional Python packages.
 Then run `python3 scripts/version_assets.py` to refresh asset and cache versions.
 
+## Additional units
+
+`Oe` measures Gaussian magnetic field strength (`1 Oe = 1000/(4π) A/m`), not
+magnetic flux density (`G` or `T`). In this calculator, `emu` specifically
+means magnetic moment (`1 emu = 1 erg/G = 1E-3 A m^2`); use `emu/cm^3`
+for volume magnetization. Other supported units include `abA`, `abV`,
+`statC`, `Ah` (and `mAh`), `b`, `mb`, and `Ci`. Conversion sources:
+[NIST SP 811, Appendix B.9](https://www.nist.gov/pml/special-publication-811/nist-guide-si-appendix-b-conversion-factors/nist-guide-si-appendix-b9)
+and [Units for Magnetic Properties](https://www.nist.gov/publications/units-magnetic-properties).
+
 ## Scientific functions and angles
 
 Use the Rad/Deg button in the header to choose radians or degrees for
@@ -164,8 +177,11 @@ unitless and unaffected by it.
 
 Functions can be typed or inserted with **Ctrl+Y**: `sqrt`, `sin`, `cos`,
 `tan`, `asin`, `acos`, `atan`, `sinh`, `cosh`, `tanh`, `ln`, `log` (base 10),
-`exp`, `abs`, `re`/`Re`, `im`/`Im`, `conj`, `arg`/`Arg`, `floor`, `ceil`,
-`factorial`, `mod`, `pow`, `recip`, `percent`, and `tenpow`. `mod(a,b)`
+`exp`, `erf`, `abs`, `re`/`Re`, `im`/`Im`, `conj`, `arg`/`Arg`, `floor`, `ceil`,
+`factorial`, `binom`/`nCr`, `mod`, `pow`, `recip`, `percent`, and `tenpow`.
+Use `log(8,2)` for a logarithm to base 2, `erf(1)` for the real error function,
+`binom(5,2)` or `nCr(5,2)` for “5 choose 2”, and `|-1|` or `abs(-1)`
+for absolute value. With decimal comma, write `log(8;2)`. `mod(a,b)`
 uses the signed remainder, and `pow(a,b)` computes a power. Postfix `!` and
 `%` are also supported. Factorials require integers from 0 to 170. Use `i` for
 the imaginary unit and `euler` for Euler's number; `e` remains the elementary
