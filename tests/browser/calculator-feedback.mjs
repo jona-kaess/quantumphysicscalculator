@@ -217,6 +217,9 @@ try {
             assert.equal((await state()).result,'1',name+' absolute-value key');
             await click('#clear-expression');await tapKeyText('1');
             const shift=await evaluate("'#'+document.querySelectorAll('.MLK__layer.is-visible .MLK__row')[3].firstElementChild.id");
+            await click(shift);await click(shift);await tapKeyText('2');
+            assert.equal((await state()).value,'12',name+' second Shift tap cancels instead of locking');
+            await click('#clear-expression');await tapKeyText('1');
             await click(shift);await tapKeyText('O');await tapKeyText('e');
             assert.equal((await state()).value,'1 Oe',name+' Shift types case-sensitive unit names');
             await click('#clear-expression');

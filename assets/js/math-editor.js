@@ -164,6 +164,17 @@
     function attach(input,field,onKeyboardChange,options={}) {
         if(!field || !rootAvailable()) return null;
         wrapMathfield(field);
+        const keyboard=window.mathVirtualKeyboard;
+        // MathLive uses 2 for Caps Lock. Toggle off instead, leaving its
+        // one-shot Shift and normal key handling intact.
+        const shiftCount=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(keyboard),'shiftPressCount');
+        if(shiftCount?.get && shiftCount.set) {
+            Object.defineProperty(keyboard,'shiftPressCount',{
+                configurable:true,
+                get:shiftCount.get,
+                set(value) {shiftCount.set.call(this,value===2?0:value);}
+            });
+        }
         let source=input.value, syncing=false, captured=null;
         let preferences=options;
         function configureKeyboard() {
