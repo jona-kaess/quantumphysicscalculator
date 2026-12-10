@@ -71,7 +71,8 @@
             }
             if(c==='^') {
                 const value=group().trim();
-                return /^[-+]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(value)?'^'+value:'^('+value+')';
+                // Keep baseline digits from becoming part of a numeric superscript.
+                return /^[-+]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(value)?'^'+value+' ':'^('+value+')';
             }
             if(c==='_') return '_'+group().replace(/[()\s]/g,'');
             if(c!=='\\') return ({'−':'-','×':'*','÷':'/','⁄':'/','ℏ':'hbar','π':'pi','α':'alpha','µ':'mu',';':','})[c]||c;

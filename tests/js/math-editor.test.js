@@ -64,6 +64,16 @@ test('compact rendering preserves meaningful groups in bases and exponents',()=>
     }
 });
 
+test('baseline numbers after a superscript are separate factors',()=>{
+    const cm=math.symbolLatex('cm','U'), nm=math.symbolLatex('nm','U');
+    const latex=String.raw`5\times10^{10}${cm}^{-2}\cdot40\cdot40${nm}^{2}345`;
+    const result=engine.evaluate(math.fromLatex(latex));
+    close(result.value,276);
+    assert.deepEqual(result.dim,engine.dimensions.scalar);
+    close(engine.evaluate(math.fromLatex('2^{-3}.5')).value,0.0625);
+    close(engine.evaluate(math.fromLatex('2^{34}')).value,2**34);
+});
+
 test('symbol boundaries, decimal commas and compound conversion targets remain unambiguous',()=>{
     const constant=math.symbolLatex('hbar','C');
     assert.equal(math.fromLatex(constant+'5'),'hbar 5');

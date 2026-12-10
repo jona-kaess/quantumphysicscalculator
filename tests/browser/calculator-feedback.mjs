@@ -153,6 +153,14 @@ try {
 
         await clear();await type('12/');s=await state();assert.match(s.value,/^frac\(12,\)$/);await type('4');s=await state();assert.equal(s.error,'',JSON.stringify(s));assert.equal(s.result,'3');
         await clear();await type('2*3');s=await state();assert.equal(s.error,'',JSON.stringify(s));assert.equal(s.result,'6');
+        await clear();
+        await evaluate(`(()=>{const input=document.getElementById('expression');
+            input.value='5E10 cm^-2 * 40 * 40 nm^2';
+            input.dispatchEvent(new Event('input',{bubbles:true}));
+            const field=document.getElementById('math-expression');field.position=field.lastOffset;})()`);
+        await type('345');
+        s=await state();assert.equal(s.error,'',JSON.stringify(s));assert.equal(s.result,'276');
+        console.log('PASS '+name+' baseline digits stay out of the exponent');
         await clear();await type('gamma_e eq GHz/T');s=await state();assert.equal(s.error,'',JSON.stringify(s));assert.equal(s.incomplete,'false',JSON.stringify(s));assert.match(s.latex,/qpcC/);assert.ok(s.result,JSON.stringify(s));assert.ok(Number.isFinite(await evaluate(`PhysicsEngine.requestedConversion(PhysicsEngine.evaluate('gamma_e'),'frac(GHz,T)').value`)));assert.match(s.value,/eq/);
         console.log('PASS '+name+' fraction navigation, multiplication and composite unit conversion');
         if(touch)assert.equal(await evaluate('mathVirtualKeyboard.visible'),true,name+' touch keyboard');
