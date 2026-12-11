@@ -1,0 +1,23 @@
+Categories:
+  - Calculator
+  - Science & Education
+License: MIT
+AuthorName: JonaThe1st
+SourceCode: https://github.com/jona-kaess/quantumphysicscalculator
+IssueTracker: https://github.com/jona-kaess/quantumphysicscalculator/issues
+
+RepoType: git
+Repo: https://github.com/jona-kaess/quantumphysicscalculator.git
+
+Builds:
+  - versionName: '1.0'
+    versionCode: 1
+    commit: v1.0
+    subdir: android/app
+    gradle:
+      - yes
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags ^v[0-9]+\.[0-9]+(\.[0-9]+)?$
+CurrentVersion: '1.0'
+CurrentVersionCode: 1

@@ -1,0 +1,9 @@
+Calculate with physical quantities instead of converting every value by hand. Enter expressions with fractions, powers, units and physical constants, and convert the result to a compatible unit.
+
+• Convert energy, wavelength, frequency and temperature equivalents.
+• Use scientific functions, complex numbers and CODATA constants.
+• See the units, prefixes and constants used in a calculation.
+• Save calculations on your device and copy expressions as LaTeX.
+• Adjust significant digits, angle units and the keyboard layout.
+
+The calculator and formula editor work offline. No account is needed.

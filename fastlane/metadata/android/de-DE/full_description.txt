@@ -1,0 +1,9 @@
+Rechne direkt mit physikalischen Größen, statt jeden Wert von Hand umzurechnen. Gib Terme mit Brüchen, Potenzen, Einheiten und physikalischen Konstanten ein und rechne das Ergebnis in eine passende Einheit um.
+
+• Umrechnungen zwischen Energie, Wellenlänge, Frequenz und Temperaturäquivalenten.
+• Wissenschaftliche Funktionen, komplexe Zahlen und CODATA-Konstanten.
+• Details zu den verwendeten Einheiten, Präfixen und Konstanten.
+• Rechnungen lokal speichern und Ausdrücke als LaTeX kopieren.
+• Signifikante Stellen, Winkeleinheit und Tastaturlayout einstellen.
+
+Der Rechner und der Formeleditor funktionieren offline und benötigen kein Konto. Die Bedienoberfläche ist auf Englisch.

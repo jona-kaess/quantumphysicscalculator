@@ -1,0 +1,1 @@
+First Android release. Calculate and convert physical quantities, edit formulas, and save calculations locally, even without an internet connection.

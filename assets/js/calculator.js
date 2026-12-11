@@ -9,7 +9,6 @@
     const settingsKey='physics-calculator-settings-v1';
     let preferences=CalculatorSettings.normalize(readStorage(settingsKey,{}));
     $('angle-mode').value=preferences.angleMode==='deg'?'1':'0';
-    const versions=new WeakMap();
     const fmt=x=>CalculatorSettings.format(x,preferences);
     const mathNumber=x=>String(x).replace(',', '{,}').replace(/[eE]([+-]?\d+)/,(_,power)=>`\\times 10^{${Number(power)}}`);
     const scaledChoice=choice=>preferences.unitPrefixes?engine.scaledChoice(choice):{value:choice.value,imag:choice.imag||0,label:choice.label,power:0,prefix:''};
@@ -21,6 +20,7 @@
     }
     function mathUnit(unit) {
         if(unit.includes('(')) {try {return engine.formatExpression(unit);} catch { /* Legacy labels retain their textual representation. */ }}
+        unit=unit.replaceAll('²','^2').replaceAll('³','^3');
         const symbols={'rad/s':'rad/s','°C':'{}^\\circ C','°F':'{}^\\circ F','Δ°C':'\\Delta{}^\\circ C','Δ°F':'\\Delta{}^\\circ F'};
         const customary=unit.match(/^([A-Za-z_]+)_(US|UK)$/);
         if(customary) return `\\mathrm{${customary[1].replaceAll('_','\\,')}}_{\\mathrm{${customary[2]}}}`;
@@ -30,20 +30,24 @@
     function fitLiveResult() {
         const box=$('mobile-result-value');
         box.style.fontSize='';
-        const math=box.querySelector('mjx-container');
+        const math=box.querySelector('.ML__latex');
         if(!math || $('mobile-result').hidden) return;
         const available=$('mobile-result').clientWidth-32, width=math.getBoundingClientRect().width;
         if(width>available) box.style.fontSize=`${Math.max(12,parseFloat(getComputedStyle(box).fontSize)*available/width)}px`;
     }
     function renderMath(box,tex,fallback) {
-        const version=(versions.get(box)||0)+1; versions.set(box,version);
-        box.textContent=fallback && !window.MathJax?.typesetPromise?fallback:`\\( ${tex} \\)`;
-        if(window.MathJax?.typesetPromise) MathJax.startup.promise.then(()=>{
-            if(versions.get(box)!==version || !box.isConnected) return;
-            MathJax.typesetClear([box]); return MathJax.typesetPromise([box]).then(()=>{if(box.id==='mobile-result-value') fitLiveResult();});
-        }).catch(()=>{});
+        if(window.MathLive?.convertLatexToMarkup) {
+            const math=document.createElement('span');
+            math.className='ML__container';
+            math.setAttribute('role','math');
+            const spoken=fallback || MathLive.convertLatexToSpeakableText(tex).replace(/<[^>]*>/g,' ');
+            math.setAttribute('aria-label',spoken);
+            math.innerHTML=MathLive.convertLatexToMarkup(tex,{defaultMode:'inline-math'});
+            box.replaceChildren(math);
+        } else box.textContent=fallback || tex;
+        if(box.id==='mobile-result-value') requestAnimationFrame(fitLiveResult);
     }
-    function invalidate(box) {versions.set(box,(versions.get(box)||0)+1);box.textContent='';}
+    document.fonts?.addEventListener('loadingdone',fitLiveResult);
     function highlightExpression() {
         const layer=$('expression-highlight');
         layer.replaceChildren();
@@ -116,7 +120,7 @@
         if(resultPrefix?.symbol && !prefixes.some(p=>p.power===resultPrefix.power && (p.symbol===resultPrefix.symbol || ['u','mu','µ'].includes(p.symbol) && ['u','mu','µ'].includes(resultPrefix.symbol)))) prefixes.push(resultPrefix);
         $('input-prefixes').hidden=!prefixes.length;
         if(prefixes.length) renderMath($('input-prefixes'),prefixes.map(p=>`\\mathrm{${['µ','mu','u'].includes(p.symbol)?'\\mu':p.symbol}}:\\;\\times 10^{${p.power}}`).join(',\\quad '));
-        else invalidate($('input-prefixes'));
+        else $('input-prefixes').replaceChildren();
     }
     function showResultChoice() {
         const choice=resultChoices.find(row=>row.key===selectedUnit);
@@ -124,15 +128,15 @@
         const scaled=scaledChoice(choice);
         const unit=engine.units[choice.key.replace(/^eq:/,'')], explicitPrefix=unit?.prefix && engine.units[unit.base] ? {symbol:unit.prefix,power:Math.round(Math.log10(unit.factor/engine.units[unit.base].factor))} : null;
         showInputPrefixes(scaled.prefix?{symbol:scaled.prefix,power:scaled.power}:explicitPrefix);
-        const tex=`${complexNumber(scaled.value,scaled.imag)}\\,\\color{teal}{${mathUnit(scaled.label)}}`;
+        const tex=`${complexNumber(scaled.value,scaled.imag)}\\,{\\color{teal}${mathUnit(scaled.label)}}`;
         renderMath($('calculator-result'),tex);
         const equivalent=choice.group==='Energy equivalent';
         renderMath($('mobile-result-value'),tex+(equivalent?'\\,\\text{(equiv.)}':''),`${fmt(scaled.value)}${scaled.imag?` + ${fmt(scaled.imag)}i`:''} ${scaled.label}${equivalent?' (equiv.)':''}`);
         const relation=currentConversion?.via||choice.via;
         $('result-relation').hidden=!relation;
-        if(relation) renderMath($('result-relation'),`\\text{via } ${relation}`); else invalidate($('result-relation'));
+        if(relation) renderMath($('result-relation'),`\\text{via } ${relation}`); else $('result-relation').replaceChildren();
         $('result-prefix').hidden=!scaled.prefix;
-        if(scaled.prefix) renderMath($('result-prefix'),`\\mathrm{${scaled.prefix==='µ'?'\\mu':scaled.prefix}}:\\; \\times 10^{${scaled.power}}`); else invalidate($('result-prefix'));
+        if(scaled.prefix) renderMath($('result-prefix'),`\\mathrm{${scaled.prefix==='µ'?'\\mu':scaled.prefix}}:\\; \\times 10^{${scaled.power}}`); else $('result-prefix').replaceChildren();
         showConstants(choice.constants||[]);
     }
     function filterResultUnits() {
@@ -168,7 +172,7 @@
         $('clear-expression').hidden=!input.value; $('mobile-result').hidden=true;
         if(mathEditor?.field.dataset.incomplete==='true') {currentLatex='';currentResult=null;panel.hidden=true;$('calculator-error').textContent='';refreshAnswer();return;}
         if(mathEditor?.field.dataset.parseError) {currentLatex='';currentResult=null;panel.hidden=true;$('calculator-error').textContent=mathEditor.field.dataset.parseError;refreshAnswer();return;}
-        if(!text) { currentLatex=''; currentResult=null; $('calculator-error').textContent=''; $('expression-preview').hidden=true; $('input-prefixes').hidden=true; invalidate($('expression-preview')); panel.hidden=true; refreshAnswer(); return; }
+        if(!text) { currentLatex=''; currentResult=null; $('calculator-error').textContent=''; $('expression-preview').hidden=true; $('input-prefixes').hidden=true; $('expression-preview').replaceChildren(); panel.hidden=true; refreshAnswer(); return; }
         try {
             const [expression,target]=engine.splitConversion(text);
             const result=engine.evaluate(expression,$('angle-mode').value==='1'?'deg':'rad');
@@ -190,7 +194,7 @@
             else { const unit=siUnit(result.dim), tex=`${complexNumber(result.value,result.imag)}${unit==='1'?'':`\\,${mathUnit(unit)}`}`; renderMath($('calculator-result'),tex); renderMath($('mobile-result-value'),tex,`${fmt(result.value)}${result.imag?` + ${fmt(result.imag)}i`:''}${unit==='1'?'':` ${unit}`}`); $('result-relation').hidden=true; $('result-prefix').hidden=true; showConstants(); }
             $('mobile-result').hidden=false;
             $('temperature-note').hidden=engine.dimensionName(currentResult.dim)!=='temperature';
-        } catch(err) {currentResult=null; currentLatex=''; panel.hidden=true; $('calculator-error').textContent=err.message; $('expression-preview').hidden=true; $('input-prefixes').hidden=true; invalidate($('expression-preview'));}
+        } catch(err) {currentResult=null; currentLatex=''; panel.hidden=true; $('calculator-error').textContent=err.message; $('expression-preview').hidden=true; $('input-prefixes').hidden=true; $('expression-preview').replaceChildren();}
         finally {refreshAnswer();}
     }
     function hideSuggestions() {
@@ -304,7 +308,7 @@
         if(item.unit?.startsWith('eq:')) choice=engine.requestedConversion(result,item.unit.slice(3));
         if(!choice && choices.length) choice=choices.find(row=>row.key===engine.chooseDefault(result,expression,choices));
         const scaled=choice?scaledChoice(choice):{value:result.value,imag:result.imag||0,label:siUnit(result.dim)};
-        const tex=`${complexNumber(scaled.value,scaled.imag)}${scaled.label==='1'?'':`\\,\\color{teal}{${mathUnit(scaled.label)}}`}`;
+        const tex=`${complexNumber(scaled.value,scaled.imag)}${scaled.label==='1'?'':`\\,{\\color{teal}${mathUnit(scaled.label)}}`}`;
         const number=value=>String(value).replace(/e([+-]?\d+)/,'E$1');
         let value=number(scaled.value);
         if(scaled.imag) {

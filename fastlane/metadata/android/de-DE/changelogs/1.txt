@@ -1,0 +1,1 @@
+Erste Android-Version. Physikalische Größen berechnen und umrechnen, Formeln bearbeiten und Rechnungen lokal speichern – auch ohne Internet.

@@ -13,8 +13,8 @@ The former unit converter and
 qubit Hamiltonians are preserved on the `legacy-converter-hamiltonians` branch.
 
 Open `index.html` in a browser or serve this directory with any static HTTP server,
-for example `python3 -m http.server 5000`. MathJax is loaded from a CDN for
-formatted equations; calculations run locally, including offline.
+for example `python3 -m http.server 5000`. Calculation, formula editing and
+formula rendering use local assets and do not load scripts or fonts from a CDN.
 
 For GitHub Pages, select **Deploy from a branch**, then choose **main** and **/(root)**.
 All navigation and asset paths are relative and work under a repository subpath.
@@ -82,8 +82,7 @@ calculation precision remain independent of display preferences.
 
 The calculator can be installed as a PWA through a compatible browser on HTTPS
 (or localhost). After the first online visit its application files are cached
-for offline use. MathJax is loaded from a CDN, so formatted mathematics may
-require an internet connection or a previously cached MathJax copy.
+for offline use, including the formula editor, results and math fonts.
 
 ## Android
 
@@ -91,9 +90,23 @@ The `android` project packages the same static application in a WebView.
 With JDK 17 or newer, Gradle 8.13 and Android SDK 35 installed, run
 `gradle -p android assembleDebug`. The debug APK is written to
 `android/app/build/outputs/apk/debug/app-debug.apk`. Debug builds are signed
-with the local Android debug key and are intended for personal installation;
-publishing updates requires a persistent release signing key. The bundled site
-works offline; MathJax is fetched from its CDN unless already cached.
+with the local Android debug key and are intended for testing.
+
+Run `gradle -p android :app:assembleRelease` from the repository root to build
+the unsigned release APK at `android/app/build/outputs/apk/release/app-release-unsigned.apk`.
+The Android app opens bundled assets via WebViewAssetLoader rather than loading
+a hosted site. It does not request the Internet permission; external links open
+in the system browser.
+
+### F-Droid releases
+
+The package ID is `de.quantumphysicscalculator`. Increase `versionCode` for
+subsequent releases and tag the release commit as `v<versionName>`. Store text and
+graphics are in [Fastlane metadata](fastlane/metadata/android/). The
+[F-Droid recipe](.fdroid.yml) can be tested locally with `fdroid build` and copied
+to `metadata/de.quantumphysicscalculator.yml` in
+[fdroiddata](https://gitlab.com/fdroid/fdroiddata) for submission. F-Droid signs the
+APK with its own key; a debug APK cannot be upgraded in place to that build.
 
 ## Constants and maintenance
 
@@ -151,6 +164,16 @@ and phone sizes, including navigation to the calculator and guide and offline
 reloads. Set `CDP_PORT=9222` for the Android Chrome check. Screenshots are written
 to the system temporary directory.
 
+With the local calculator open in Chrome and its service worker active, run
+`node tests/browser/calculator-offline.mjs` to reload without network access and
+check rendering, fonts and unit exponents. To run it against the installed debug
+APK in airplane mode, forward its WebView DevTools socket and use its asset URL:
+
+```sh
+adb forward tcp:9225 localabstract:webview_devtools_remote_$(adb shell pidof de.quantumphysicscalculator)
+CDP_PORT=9225 CALCULATOR_TEST_URL=https://appassets.androidplatform.net/assets/www/index.html node tests/browser/calculator-offline.mjs
+```
+
 The PWA and adaptive Android launcher icons share `assets/logo.svg` as their
 visual source; PNG exports and Android vector paths are checked into the repo.
 Run `python3 scripts/generate_icons.py` after editing the logo to regenerate the
@@ -190,15 +213,22 @@ functions are supported; inverse trigonometric functions currently accept real
 arguments only. `sqrt` preserves dimensional powers, while trigonometric and
 logarithmic functions require dimensionless arguments.
 
-## Math editor dependency
+## Licensing and math renderer
 
-MathLive 0.111.4 is vendored under `assets/vendor/mathlive/` with its MIT license
-and fonts. No package install or build step is needed. Its editor, numeric and
-alphabetic keyboards, and fonts are cached locally for offline use.
+Project code and original assets, including the [calculator mark](assets/logo.svg)
+and its generated launcher icons, are [MIT-licensed](LICENSE). Third-party
+components retain their original terms:
+
+- [MathLive 0.111.4](assets/vendor/mathlive/README.md) (MIT), with its unmodified
+  [KaTeX fonts](assets/vendor/mathlive/fonts/OFL.txt) (SIL Open Font License 1.1).
+- The generated CODATA table is sourced from [SciPy 1.14.1](https://github.com/scipy/scipy/tree/v1.14.1/scipy/constants);
+  the [SciPy BSD notice](assets/vendor/scipy/LICENSE.txt) is included.
+
+MathLive handles editing and static formula rendering. No JavaScript package
+installation or build step is needed.
 `assets/js/math-editor.js` translates mathematical input to the existing physics
 engine and preserves distinct unit and constant identities. Saved calculations
-keep the existing canonical text format. MathJax still renders results and
-detailed expressions with the existing CDN/cache behavior.
+keep the existing canonical text format.
 
 When updating MathLive, review its license and the recorded package integrity,
 update the offline asset list in `service-worker.js`, and run the asset version

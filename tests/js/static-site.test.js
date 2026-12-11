@@ -33,11 +33,14 @@ test('PWA manifest and offline shell use deployable relative resources',()=>{
 
 test('editable math and its fonts are bundled in the offline shell',()=>{
     const worker=fs.readFileSync('service-worker.js','utf8');
-    for(const asset of ['assets/js/math-editor.js','assets/vendor/mathlive/mathlive.min.js','assets/vendor/mathlive/mathlive-fonts.css',...fs.readdirSync('assets/vendor/mathlive/fonts').map(name=>'assets/vendor/mathlive/fonts/'+name)]) {
+    for(const asset of ['assets/js/math-editor.js','assets/vendor/mathlive/mathlive.min.js','assets/vendor/mathlive/mathlive-static.css',...fs.readdirSync('assets/vendor/mathlive/fonts').filter(name=>name.endsWith('.woff2')).map(name=>'assets/vendor/mathlive/fonts/'+name)]) {
         assert.ok(fs.existsSync(asset),asset);
         assert.ok(worker.includes(asset),`${asset} must be available offline`);
     }
+    const html=fs.readFileSync('index.html','utf8');
+    assert.doesNotMatch(html,/<script[^>]+src="https?:/i);
     assert.ok(fs.existsSync('assets/vendor/mathlive/LICENSE.txt'));
+    assert.ok(fs.existsSync('assets/vendor/mathlive/fonts/OFL.txt'));
 });
 
 test('preferences and shared launcher artwork are present in the app and offline cache',()=>{
@@ -51,5 +54,6 @@ test('preferences and shared launcher artwork are present in the app and offline
     }
     const android=fs.readFileSync('android/app/src/main/AndroidManifest.xml','utf8');
     assert.match(android,/@mipmap\/ic_launcher/);
+    assert.doesNotMatch(android,/android\.permission\.INTERNET/);
     assert.ok(fs.existsSync('android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml'));
 });
