@@ -1,7 +1,7 @@
 # Quantum Physics Calculator
 
 A static, client-side physics calculator. It runs in the browser and can be hosted
-on GitHub Pages; Flask, Python and a backend API are not needed at runtime.
+on GitHub Pages; no backend or server-side Python is needed.
 See [the calculator guide](guide.html) for usage examples.
 
 The calculator is available at [index.html](index.html). The promotional landing
@@ -83,6 +83,30 @@ calculation precision remain independent of display preferences.
 The calculator can be installed as a PWA through a compatible browser on HTTPS
 (or localhost). After the first online visit its application files are cached
 for offline use, including the formula editor, results and math fonts.
+
+## SciPy Special
+
+Open **Functions → Open full SciPy Special workspace** or visit
+[the workspace](scipy.html) via the static server. It runs the public Python
+`scipy.special` API from SciPy 1.18.0 locally, including NumPy broadcasting,
+complex numbers, and functions with multiple outputs. Use the existing
+calculator for physical units and saved calculations.
+
+Enter Python code and select **Run** (Ctrl/Command+Enter). Try
+`gamma([0.5, 1, 5])`, `lambertw(-1, k=1)` or `airy(1)`.
+`np`, `scipy`, `special`, and the public special functions are already in
+scope. The catalog searches their names and descriptions and shows the
+documentation from the installed package. The last expression is displayed;
+use `print()` for additional output. Python variables are kept between runs
+until the page is closed or the session is stopped or reset.
+
+The runtime is about 30 MB and is only loaded on the first run, never when
+using the ordinary calculator. The PWA caches it for offline use after a
+successful online run. See the [runtime provenance and license notes](assets/vendor/pyodide/README.md).
+Unlike native Python, WebAssembly does not expose hardware floating-point
+exception flags. For example, an out-of-domain `logit(2)` returns `nan`
+without a hardware-derived `errstate` warning; errors reported directly by
+SciPy, such as the domain error in `ndtri(-1)`, still honor `errstate`.
 
 ## Android
 

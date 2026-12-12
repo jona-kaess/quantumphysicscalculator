@@ -61,7 +61,7 @@ try {
     await call('Page.enable');
     await call('Network.enable');
     if(!packaged) {
-        await waitFor('Boolean(navigator.serviceWorker.controller)');
+        await waitFor('Boolean(navigator.serviceWorker?.controller)');
         await call('Network.emulateNetworkConditions',{offline:true,latency:0,downloadThroughput:0,uploadThroughput:0});
     }
     await call('Page.reload',{ignoreCache:true});
@@ -90,8 +90,25 @@ try {
         assert.ok(await evaluate(`Boolean(document.querySelector(${JSON.stringify(selector)}))`),selector);
     }
     await screenshot('2');
+    assert.deepEqual(await evaluate("[...document.querySelectorAll('#function-list dt')].map(term=>term.textContent)"),
+        ['frac(numerator, denominator)']);
+    await evaluate(`(() => {
+        const input=document.querySelector('#expression');
+        input.value='gamma(5) * sqrt(4 m^2) eq cm';
+        input.dispatchEvent(new Event('input',{bubbles:true}));
+    })()`);
+    assert.equal(await evaluate("document.querySelector('#function-section').hidden"),false);
+    assert.deepEqual(await evaluate("[...document.querySelectorAll('#function-list dd')].map(term=>term.textContent)"),
+        ['Gamma function','Square root']);
+    await evaluate(`(() => {
+        const input=document.querySelector('#expression');
+        input.value='1 km eq m';
+        input.dispatchEvent(new Event('input',{bubbles:true}));
+    })()`);
+    assert.equal(await evaluate("document.querySelector('#function-section').hidden"),true);
+    assert.equal(await evaluate("document.querySelector('#function-list').childElementCount"),0);
     assert.deepEqual([...externalRequests],[],'Rendering formulas must not request external resources');
-    console.log('PASS offline startup, math fonts, result, units, and formatted expression');
+    console.log('PASS offline startup, math fonts, result, units, formatted expression, and function details');
 } finally {
     if(!packaged) await call('Network.emulateNetworkConditions',{offline:false,latency:0,downloadThroughput:-1,uploadThroughput:-1});
     socket.close();

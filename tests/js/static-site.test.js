@@ -5,7 +5,7 @@ const path=require('node:path');
 const crypto=require('node:crypto');
 
 test('all pages and local assets use relative paths suitable for GitHub Pages',()=>{
-    for(const page of ['index.html','guide.html','landing.html']) {
+    for(const page of ['index.html','guide.html','landing.html','scipy.html']) {
         const html=fs.readFileSync(page,'utf8');
         assert.match(html,/<!doctype html>/i);
         assert.ok(!html.includes('{{') && !html.includes('{%'),`${page} contains template syntax`);
@@ -20,6 +20,27 @@ test('all pages and local assets use relative paths suitable for GitHub Pages',(
             }
         }
     }
+});
+
+test('SciPy workspace is included in the shell but its runtime is loaded on demand',()=>{
+    const worker=fs.readFileSync('service-worker.js','utf8');
+    const shell=worker.match(/const CORE=\[(.*?)\];/)[1];
+    for(const asset of ['scipy.html','assets/css/scipy.css','assets/js/scipy-workspace.js','assets/js/scipy-worker.js']) {
+        assert.ok(shell.includes(asset),asset);
+    }
+    assert.doesNotMatch(shell,/pyodide/);
+    const runtime=worker.match(/const SCIPY_RUNTIME=new URL\('([^']+)'/)[1];
+    assert.ok(fs.readFileSync('assets/js/scipy-worker.js','utf8').includes(runtime.slice('assets'.length)));
+    const lock=JSON.parse(fs.readFileSync(path.join(runtime,'pyodide-lock.json'),'utf8'));
+    for(const name of ['numpy','scipy']) {
+        const {file_name,sha256}=lock.packages[name];
+        const digest=crypto.createHash('sha256').update(fs.readFileSync(path.join(runtime,file_name))).digest('hex');
+        assert.equal(digest,sha256,name);
+    }
+    for(const [digest,asset] of fs.readFileSync(path.join(runtime,'SHA256SUMS'),'utf8').trim().split('\n').map(line=>line.split('  '))) {
+        assert.equal(crypto.createHash('sha256').update(fs.readFileSync(path.join(runtime,asset))).digest('hex'),digest,asset);
+    }
+    assert.match(fs.readFileSync('android/app/build.gradle','utf8'),/'scipy\.html'/);
 });
 test('PWA manifest and offline shell use deployable relative resources',()=>{
     const manifest=JSON.parse(fs.readFileSync('manifest.webmanifest','utf8'));

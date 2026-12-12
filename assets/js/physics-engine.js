@@ -130,6 +130,13 @@
         FUNCTIONS[name]=definition.description;
         if(definition.minArgs>1) functionArity[name]=definition.minArgs;
     }
+    const functionParameters={
+        frac:'numerator, denominator', log:'x[, base]', lambertw:'x[, branch]',
+        pow:'base, exponent', mod:'dividend, divisor', beta:'a, b', betaln:'a, b', lnbeta:'a, b',
+        binom:'n, k', comb:'n, k', nCr:'n, r'
+    };
+    const functionSignature=name=>`${name}(${functionParameters[name] ?? (functionArity[name]===2?'x, y':'x')})`;
+    const postfixFunctions={'!':'factorial','%':'percent'};
     const functionOperatorLatex=name=>`\\operatorname{${name.replaceAll('_','\\_')}}`;
     const same=(a,b)=>a.every((v,i)=>Math.abs(v-b[i])<1e-10);
     const scalar=d=>same(d,D.scalar);
@@ -165,12 +172,14 @@
     }
     function parse(text,variables={}) {
         const tokens=tokenize(text); let pos=0; const used=new Set(), usedPrefixes=new Map();
+        const usedFunctions=new Set();
         const peek=()=>tokens[pos], take=()=>tokens[pos++];
         function primary() {
             const t=take(); if(!t) throw Error('Expression is incomplete.');
             if(t.type==='number') return {kind:'number',text:t.value};
             if(t.type==='name' && Object.hasOwn(FUNCTIONS,t.value)) {
                 if(!peek()||take().type!=='(') throw Error(`Use ${t.value}(...) with parentheses.`);
+                usedFunctions.add(t.value);
                 const args=[add()]; while(peek()?.type===',') {take(); args.push(add());}
                 if(!peek()||take().type!==')') throw Error('Missing closing parenthesis.');
                 return {kind:'function',name:({Re:'re',Im:'im',Arg:'arg'})[t.value]||t.value,args};
@@ -181,6 +190,7 @@
             if(t.type==='name') {const symbol=U[t.value]?t.value:(legacyAliases[t.value]||t.value); if(!U[symbol]&&!constants[symbol]) throw Error(`Unknown symbol “${t.value}”. Use uppercase E for scientific notation.`); if(constants[symbol]) used.add(symbol); for(const key of U[symbol]?.constants||[]) used.add(key); if(U[symbol]?.prefix) usedPrefixes.set(U[symbol].prefix,Math.round(Math.log10(prefixes[U[symbol].prefix]))); return {kind:U[symbol]?'unit':'constant',text:symbol};}
             if(t.type==='(') {const node=add(); if(!peek()||take().type!==')') throw Error('Missing closing parenthesis.'); return {kind:'group',child:node};}
             if(t.type==='|') {
+                usedFunctions.add('abs');
                 const child=add(true);
                 if(peek()?.type!=='|')throw Error('Missing closing absolute-value bar.');
                 take();
@@ -188,7 +198,16 @@
             }
             throw Error(`Expected a number, unit, constant or parenthesis.`);
         }
-        function power() { let n=primary(); while(peek() && ['!','%'].includes(peek().type)) n={kind:'postfix',op:take().type,child:n}; if(peek()?.type==='^') {take(); n={kind:'^',left:n,right:unary()};} return n; }
+        function power() {
+            let n=primary();
+            while(peek() && ['!','%'].includes(peek().type)) {
+                const op=take().type;
+                usedFunctions.add(postfixFunctions[op]);
+                n={kind:'postfix',op,child:n};
+            }
+            if(peek()?.type==='^') {take(); n={kind:'^',left:n,right:unary()};}
+            return n;
+        }
         function unary() {if(peek()?.type==='-'||peek()?.type==='+') {const op=take().type; return {kind:'unary',op,child:unary()};} return power();}
         function multiply(stopAtBar) {
             let n=unary();
@@ -207,7 +226,10 @@
             return n;
         }
         function add(stopAtBar=false) {let n=multiply(stopAtBar); while(peek() && ['+','-'].includes(peek().type)) {const op=take().type;n={kind:op,left:n,right:multiply(stopAtBar)};}return n;}
-        if(!tokens.length) throw Error('Enter an expression to get started.'); const tree=add(); if(pos<tokens.length) throw Error('Unexpected closing parenthesis.'); return {tree,used:[...used],usedPrefixes:[...usedPrefixes].map(([symbol,power])=>({symbol,power}))};
+        if(!tokens.length) throw Error('Enter an expression to get started.');
+        const tree=add();
+        if(pos<tokens.length) throw Error('Unexpected closing parenthesis.');
+        return {tree,used:[...used],usedPrefixes:[...usedPrefixes].map(([symbol,power])=>({symbol,power})),usedFunctions:[...usedFunctions]};
     }
     function binomial(n,k) {
         if(!Number.isSafeInteger(n) || !Number.isSafeInteger(k) || n<0 || k<0) {
@@ -231,7 +253,7 @@
         const cpow=(a,b)=>{ if(!imaginary(a) && !imaginary(b) && (a.value>=0 || Number.isInteger(b.value))) return [a.value**b.value,0]; const magnitude=Math.hypot(a.value,imaginary(a)); if(!magnitude) throw Error('Undefined power of zero.'); const l=Math.log(magnitude), phi=Math.atan2(imaginary(a)||0,a.value), r=Math.exp(b.value*l-imaginary(b)*phi), t=b.value*phi+imaginary(b)*l; return [r*Math.cos(t),r*Math.sin(t)]; };
         if(n.kind==='imaginary') return number(0,1);
         if(n.kind==='euler') return number(Math.E);
-        if(n.kind==='postfix') return evaluateChild({kind:'function',name:n.op==='!'?'factorial':'percent',args:[n.child]});
+        if(n.kind==='postfix') return evaluateChild({kind:'function',name:postfixFunctions[n.op],args:[n.child]});
         if(n.kind==='function') {
             const special=Object.hasOwn(specialFunctions,n.name)?specialFunctions[n.name]:null;
             const expected=functionArity[n.name] || 1;
@@ -361,7 +383,15 @@
         if(n.kind==='*' && n.implicit && numeric && unit) return `${latex(n.left)}\\, ${latex(n.right)}`;
         return `${latex(n.left)} ${n.kind==='*'?'\\cdot':n.kind} ${latex(n.right)}`;
     }
-    function evaluate(text, angleMode='rad',variables={}) {if(!['rad','deg'].includes(angleMode)) throw Error('Unknown angle mode.'); const parsed=parse(text,variables), result=evaluateNode(parsed.tree,angleMode,variables); if(!Number.isFinite(result.value) || !Number.isFinite(result.imag??0) || result.dim.some(x=>!Number.isFinite(x))) throw Error('Result is not finite.'); if(result.absoluteUnit||result.wavelengthUnit) throw Error('Enter a numerical value before this unit.'); if(result.absolute && result.value<0) throw Error('Absolute temperature cannot be below zero kelvin.'); return {...result,latex:latex(parsed.tree),used:parsed.used,usedPrefixes:parsed.usedPrefixes};}
+    function evaluate(text, angleMode='rad',variables={}) {
+        if(!['rad','deg'].includes(angleMode)) throw Error('Unknown angle mode.');
+        const {tree,used,usedPrefixes,usedFunctions}=parse(text,variables);
+        const result=evaluateNode(tree,angleMode,variables);
+        if(!Number.isFinite(result.value) || !Number.isFinite(result.imag??0) || result.dim.some(x=>!Number.isFinite(x))) throw Error('Result is not finite.');
+        if(result.absoluteUnit||result.wavelengthUnit) throw Error('Enter a numerical value before this unit.');
+        if(result.absolute && result.value<0) throw Error('Absolute temperature cannot be below zero kelvin.');
+        return {...result,latex:latex(tree),used,usedPrefixes,usedFunctions};
+    }
     function dimensionName(dim) {const name=Object.entries(D).find(([,d])=>same(d,dim))?.[0]; return name==='magnetic'?'magnetic flux density':name==='pressure'?'pressure / energy density':name||'composite quantity';}
     function conversions(result) {
         if(result.imag) {
@@ -553,5 +583,5 @@
         const [prefix,power]=found; return {value:choice.value/10**power,imag:(choice.imag||0)/10**power,label:prefix+choice.label,power,prefix};
     }
     function formatExpression(text,variables={}) {return latex(parse(text,variables).tree);}
-    return {units:U,constants,functions:FUNCTIONS,functionArity,functionOperatorLatex,variableColor,variableSymbolLatex,isVariableName,splitAssignment,variableValue,dimensions:D,parse,ungroup,splitConversion,evaluate,formatExpression,conversions,requestedConversion,dimensionName,searchItems,constantItems,highlightTokens,completions,chooseDefault,scaledChoice};
+    return {units:U,constants,functions:FUNCTIONS,functionArity,functionSignature,functionOperatorLatex,variableColor,variableSymbolLatex,isVariableName,splitAssignment,variableValue,dimensions:D,parse,ungroup,splitConversion,evaluate,formatExpression,conversions,requestedConversion,dimensionName,searchItems,constantItems,highlightTokens,completions,chooseDefault,scaledChoice};
 });

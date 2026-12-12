@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#101720">
+    <meta name="description" content="Run NumPy and the full Python scipy.special API locally in your browser.">
+    <title>SciPy Special · Physics Calc</title>
+    <link rel="icon" href="assets/logo.svg?v=9d0ec5530336" type="image/svg+xml">
+    <link rel="stylesheet" href="assets/css/styles.css?v=a2fdce669eaa">
+    <link rel="stylesheet" href="assets/css/scipy.css?v=3a3f0943150c">
+    <script defer src="assets/js/pwa.js?v=99545cea69c7"></script>
+    <script defer src="assets/js/scipy-workspace.js?v=28830a636c4c"></script>
+</head>
+<body>
+<main class="scipy-page">
+    <header class="scipy-header">
+        <a href="index.html">← Calculator</a>
+        <p id="scipy-version">Python workspace</p>
+    </header>
+    <h1>SciPy Special</h1>
+    <p class="scipy-intro">Run the full Python <code>scipy.special</code> API with arrays, complex numbers, and multiple return values. For units and conversions, use the calculator.</p>
+    <div class="scipy-grid">
+        <section class="scipy-panel" aria-label="Python editor">
+            <label for="scipy-code">Python code</label>
+            <textarea id="scipy-code" rows="6" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="scipy-status">gamma([0.5, 1, 5])</textarea>
+            <div class="scipy-actions">
+                <button id="scipy-run" class="scipy-primary" type="button" aria-keyshortcuts="Control+Enter Meta+Enter">Run</button>
+                <button id="scipy-stop" type="button" disabled>Stop</button>
+                <button id="scipy-reset" type="button" disabled>Reset session</button>
+            </div>
+            <p id="scipy-status" role="status">First run loads about 30 MB. After loading online, the installed web app can also run offline.</p>
+            <label for="scipy-output">Output</label>
+            <pre id="scipy-output" tabindex="0" aria-label="Python output"></pre>
+            <details class="scipy-examples">
+                <summary>Examples</summary>
+                <div class="scipy-actions" id="scipy-examples">
+                    <button type="button" data-code="gamma([0.5, 1, 5])">Array</button>
+                    <button type="button" data-code="lambertw(-1, k=1)">Complex</button>
+                    <button type="button" data-code="airy(1)">Multiple outputs</button>
+                    <button type="button" data-code="comb(100, 50, exact=True)">Exact arithmetic</button>
+                </div>
+            </details>
+        </section>
+        <section class="scipy-panel" aria-labelledby="scipy-functions-title">
+            <h2 id="scipy-functions-title">Function catalog</h2>
+            <p id="scipy-count">Run an example to load the catalog and built-in documentation.</p>
+            <label class="sr-only" for="scipy-search">Search functions</label>
+            <input id="scipy-search" type="search" placeholder="Search, e.g. Bessel" disabled>
+            <ul id="scipy-functions" class="scipy-functions"></ul>
+            <div id="scipy-docs" hidden>
+                <div class="scipy-doc-heading">
+                    <h3 id="scipy-function-name"></h3>
+                    <button id="scipy-insert" type="button">Insert call</button>
+                </div>
+                <pre id="scipy-documentation" tabindex="0" aria-label="Function documentation"></pre>
+            </div>
+        </section>
+    </div>
+</main>
+</body>
+</html>

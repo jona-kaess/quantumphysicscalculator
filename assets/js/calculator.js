@@ -132,6 +132,21 @@
             renderMath(math,`${c.latex} = ${mathNumber(String(c.sourceValue ?? c.value))}${c.unit?`\\,${mathUnit(c.unit)}`:''}`);
         });
     }
+    function showFunctions(usedFunctions) {
+        const list=$('function-list');
+        const entries=usedFunctions.map(name=>{
+            const row=document.createElement('div'), term=document.createElement('dt');
+            const signature=document.createElement('code'), description=document.createElement('dd');
+            signature.className='function-color';
+            signature.textContent=engine.functionSignature(name);
+            description.textContent=engine.functions[name];
+            term.append(signature);
+            row.append(term,description);
+            return row;
+        });
+        list.replaceChildren(...entries);
+        $('function-section').hidden=!entries.length;
+    }
     function showInputPrefixes(resultPrefix=null) {
         const prefixes=[...currentInputPrefixes];
         if(resultPrefix?.symbol && !prefixes.some(p=>p.power===resultPrefix.power && (p.symbol===resultPrefix.symbol || ['u','mu','µ'].includes(p.symbol) && ['u','mu','µ'].includes(resultPrefix.symbol)))) prefixes.push(resultPrefix);
@@ -203,6 +218,7 @@
             currentLatex=definition+result.latex; $('calculator-error').textContent=''; panel.hidden=false; $('expression-preview').hidden=false;
             const preview=currentConversion?(currentConversion.sourceReciprocal?`${currentConversion.sourceFactor}{${result.latex}}`:`${currentConversion.sourceFactor} \\cdot \\left(${result.latex}\\right)`):result.latex;
             renderMath($('expression-preview'),definition+preview);
+            showFunctions(result.usedFunctions);
             currentInputPrefixes=result.usedPrefixes; showInputPrefixes();
             $('dimension-tag').textContent=engine.dimensionName(currentResult.dim);
             resultChoices=engine.conversions(currentResult); if(requested) resultChoices.unshift(requested); $('conversion-section').hidden=!resultChoices.length;
@@ -301,6 +317,7 @@
         start=input.selectionStart; end=input.selectionEnd; menuMode=mode; hideSuggestions(); $('insert-title').textContent={constants:'Constants',units:'Units',functions:'Functions'}[mode]; openDialog('insert-menu');
         $('constants-button').setAttribute('aria-expanded',String(mode==='constants')); $('units-button').setAttribute('aria-expanded',String(mode==='units'));
         $('functions-button').setAttribute('aria-expanded',String(mode==='functions'));
+        $('scipy-workspace-link').hidden=mode!=='functions';
         $('group-label').hidden=mode!=='units'; $('unit-group').hidden=mode!=='units'; $('menu-search').value='';
         if(mode==='units') {const sel=$('unit-group');sel.replaceChildren(); ['Any',...[...new Set(Object.values(engine.units).map(u=>u.group))].sort()].forEach(group=>{const o=document.createElement('option');o.value=group;o.textContent=group;sel.append(o);});}
         populateMenu(); $('menu-search').focus();

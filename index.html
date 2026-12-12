@@ -8,7 +8,7 @@
     <link rel="apple-touch-icon" href="assets/icon-192.png?v=b305228dadb6">
     <link rel="icon" type="image/svg+xml" href="assets/logo.svg?v=9d0ec5530336">
     <title>Quantum Physics Calculator</title>
-    <link rel="stylesheet" href="assets/css/styles.css?v=4768cf0f2b89">
+    <link rel="stylesheet" href="assets/css/styles.css?v=a2fdce669eaa">
     <link rel="stylesheet" href="assets/vendor/mathlive/mathlive-static.css?v=c9698f6b0c60">
 </head>
 <body class="calculator-page">
@@ -71,6 +71,7 @@ hbar * 10 GHz" aria-describedby="input-help" aria-autocomplete="list" aria-contr
 <dialog id="insert-menu" class="app-dialog" aria-labelledby="insert-title">
     <header class="dialog-header"><h2 id="insert-title">Constants</h2><button type="button" id="menu-close" class="quiet-button">Close</button></header>
     <div class="dialog-search"><label class="sr-only" for="menu-search">Search</label><input id="menu-search" type="search" placeholder="Search by name or symbol"><label id="group-label" class="sr-only" for="unit-group">Quantity</label><select id="unit-group"></select></div>
+    <a id="scipy-workspace-link" class="scipy-menu-link" href="scipy.html" hidden>Open full SciPy Special workspace →</a>
     <div id="menu-items" class="menu-items"></div>
 </dialog>
 <dialog id="details-dialog" class="app-dialog" aria-labelledby="details-title">
@@ -82,6 +83,7 @@ hbar * 10 GHz" aria-describedby="input-help" aria-autocomplete="list" aria-contr
         <p id="result-prefix" class="prefix-note" hidden></p>
         <div id="conversion-section"><label for="result-unit-search">Convert result</label><input id="result-unit-search" type="search" placeholder="Search units or equivalents"><select id="result-unit" class="sr-only" tabindex="-1" aria-hidden="true" aria-label="Result unit"></select><div id="result-unit-options" class="unit-choices" role="group" aria-label="Result units"></div><p id="result-unit-empty" class="hint" hidden>No matching units.</p></div>
         <section class="result-section"><h3>Expression</h3><div id="expression-preview" class="math-preview" aria-label="Formatted expression" hidden></div><div id="input-prefixes" class="prefix-note" hidden></div></section>
+        <section id="function-section" class="result-section" hidden><h3>Functions used</h3><dl id="function-list" class="function-list"></dl></section>
         <section id="constant-section" class="result-section" hidden><h3>Constants used</h3><div id="constant-list" class="constant-list"></div><p class="hint">SciPy 1.14.1 / CODATA 2018; exact SI definitions where applicable.</p></section>
         <p class="hint temperature-note" id="temperature-note" hidden>Use deltaC or deltaF for temperature differences. Absolute °C and °F cannot be multiplied or divided.</p>
     </div></div>
@@ -111,10 +113,10 @@ hbar * 10 GHz" aria-describedby="input-help" aria-autocomplete="list" aria-contr
 <script src="assets/js/scipy-constants.js?v=fd4097f595e2" defer></script>
 <script src="assets/vendor/mathlive/mathlive.min.js?v=9967efce1bf9" defer></script>
 <script src="assets/js/special-functions.js?v=d23f914fbdb9" defer></script>
-<script src="assets/js/physics-engine.js?v=3f31dde12e1b" defer></script>
+<script src="assets/js/physics-engine.js?v=998d5a63e532" defer></script>
 <script src="assets/js/settings.js?v=818ccee8f21a" defer></script>
 <script src="assets/js/math-editor.js?v=a27769acd138" defer></script>
-<script src="assets/js/calculator.js?v=0387615b358a" defer></script>
+<script src="assets/js/calculator.js?v=60d78e7e5d43" defer></script>
 <script src="assets/js/pwa.js?v=99545cea69c7" defer></script>
 
 </body>

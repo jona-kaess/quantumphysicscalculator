@@ -11,6 +11,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible { 
 input,select { width:100%; min-height:44px; background:var(--bg); color:var(--text); border:1px solid var(--border); border-radius:10px; padding:.65rem .75rem; font-size:16px; }
 label { font-size:.85rem; font-weight:600; }
 a { color:var(--accent); }
+.scipy-menu-link { display:block; padding:.45rem 1rem .75rem; font-size:.9rem; }
 .sr-only { position:absolute; width:1px; height:1px; margin:-1px; padding:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 .calculator-page { overflow:hidden; }
 .app-shell { position:fixed; top:var(--app-top); left:0; right:0; width:min(100%,860px); height:var(--app-height); margin:auto; display:flex; flex-direction:column; background:var(--bg); padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom); container-type:size; container-name:calculator; }
@@ -106,6 +107,9 @@ a { color:var(--accent); }
 .constant-list > div { padding:6px 0; }
 .constant-list > div > span:nth-child(2) { display:inline-block; max-width:100%; overflow:auto; vertical-align:middle; }
 .constant-list small { color:var(--muted); }
+.function-list { display:grid; gap:8px; margin:0; font-size:.85rem; line-height:1.55; overflow-wrap:anywhere; }
+.function-list > div { display:flex; flex-wrap:wrap; gap:2px 12px; }
+.function-list dd { flex:1 1 11rem; margin:0; color:var(--muted); }
 .hint { color:var(--muted); font-size:.8rem; line-height:1.6; }
 .saved-row { display:flex; flex-wrap:wrap; gap:6px; padding:10px; border:1px solid var(--border); border-radius:12px; margin-top:12px; }
 .saved-restore { display:flex; flex:1 1 100%; flex-wrap:wrap; gap:8px; text-align:left; min-width:0; overflow-wrap:anywhere; background:transparent; border:0; }

@@ -4,6 +4,16 @@ const engine = require('../../assets/js/physics-engine.js');
 const close = (actual, expected) => assert.ok(Math.abs(actual-expected) <= Math.max(1e-300,Math.abs(expected)*1e-12), `${actual} != ${expected}`);
 const convert = (result,label) => engine.conversions(result).find(x=>x.label===label).value;
 
+test('function details identify nested calls, aliases and operator notation without duplicates',()=>{
+    const result=engine.evaluate('sqrt(abs(-4)) + |-5| + 3! + factorial(2) + 10% + J0(0) + Re(2+i)');
+    assert.deepEqual(result.usedFunctions,['sqrt','abs','factorial','percent','J0','Re']);
+    assert.deepEqual(engine.evaluate('3.2 km / 2 s').usedFunctions,[]);
+    assert.equal(engine.functionSignature('log'),'log(x[, base])');
+    assert.equal(engine.functionSignature('lambertw'),'lambertw(x[, branch])');
+    assert.equal(engine.functionSignature('xlogy'),'xlogy(x, y)');
+    assert.match(engine.functions.J0,/Bessel J.*alias of j0/);
+});
+
 test('scientific calculator functions validate their arguments and preserve dimensions',()=>{
     close(engine.evaluate('log(100)').value,2);
     close(engine.evaluate('log(8,2)').value,3);
