@@ -20,7 +20,7 @@
         const name=names.get(kind+symbol);
         return name?'\\'+name+' ':symbol;
     }
-    const functionNameLatex=name=>`\\textcolor{#efc18d}{\\operatorname{${name}}}`;
+    const functionNameLatex=name=>`\\textcolor{#efc18d}{${engine.functionOperatorLatex(name)}}`;
     const alphabeticRows={
         qwerty:['qwertyuiop','asdfghjkl','zxcvbnm'],
         qwertz:['qwertzuiop','asdfghjkl','yxcvbnm'],
@@ -296,7 +296,7 @@
             else if(word==='eq')tex='\\textcolor{#edf2f8}{eq}';
             else if(word==='euler')tex='\\operatorname{euler}';
             else if(Object.hasOwn(engine.functions,word)) {
-                if(latex.includes('\\operatorname{'+word+'}'))return;
+                if(latex.includes(engine.functionOperatorLatex(word)))return;
                 tex=functionNameLatex(word);
             } else if(/\\qpc[CU]/.test(latex) && knownNames.some(name=>name.startsWith(word))) {
                 // A complete symbol can be the beginning of a longer name:

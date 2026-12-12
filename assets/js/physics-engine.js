@@ -1,8 +1,8 @@
 /* Safe arithmetic parser with SI dimensions. No evaluation of JavaScript input. */
 (function (root, factory) {
-    if (typeof module === 'object' && module.exports) module.exports = factory(require('./scipy-constants.js'));
-    else root.PhysicsEngine = factory(root.ScipyConstants);
-})(typeof globalThis !== 'undefined' ? globalThis : this, function (scipyConstants) {
+    if (typeof module === 'object' && module.exports) module.exports = factory(require('./scipy-constants.js'),require('./special-functions.js'));
+    else root.PhysicsEngine = factory(root.ScipyConstants,root.PhysicsSpecial);
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (scipyConstants,specialFunctions) {
     'use strict';
     const H=6.62607015e-34, HBAR=H/(2*Math.PI), KB=1.380649e-23, C=299792458, E=1.602176634e-19, MUB=9.2740100783e-24;
     const D={scalar:[0,0,0,0,0,0,0], length:[1,0,0,0,0,0,0], mass:[0,1,0,0,0,0,0], time:[0,0,1,0,0,0,0], current:[0,0,0,1,0,0,0], temperature:[0,0,0,0,1,0,0], amount:[0,0,0,0,0,1,0], luminous:[0,0,0,0,0,0,1], frequency:[0,0,-1,0,0,0,0], velocity:[1,0,-1,0,0,0,0], acceleration:[1,0,-2,0,0,0,0], force:[1,1,-2,0,0,0,0], energy:[2,1,-2,0,0,0,0], power:[2,1,-3,0,0,0,0], pressure:[-1,1,-2,0,0,0,0], charge:[0,0,1,1,0,0,0], voltage:[2,1,-3,-1,0,0,0], resistance:[2,1,-3,-2,0,0,0], magnetic:[0,1,-2,-1,0,0,0]};
@@ -123,8 +123,14 @@
         if(!U[short] && !constants[short]) legacyAliases[short]=symbol;
     }
     for(const [symbol,constant] of Object.entries(constants)) if(!constant.source) constant.source=symbol==='pi'?'Mathematical constant':'SciPy 1.14.1 / CODATA 2018';
-    const FUNCTIONS={frac:'Fraction (numerator, denominator)',sqrt:'Square root',sin:'Sine',cos:'Cosine',tan:'Tangent',asin:'Inverse sine',acos:'Inverse cosine',atan:'Inverse tangent',sinh:'Hyperbolic sine',cosh:'Hyperbolic cosine',tanh:'Hyperbolic tangent',ln:'Natural logarithm',log:'Logarithm (x, optional base; default 10)',exp:'Exponential',erf:'Error function',abs:'Absolute value |x|',re:'Real part',im:'Imaginary part',Re:'Real part',Im:'Imaginary part',conj:'Complex conjugate',arg:'Complex argument',Arg:'Complex argument',floor:'Round down',ceil:'Round up',factorial:'Factorial',binom:'Binomial coefficient (n, k)',nCr:'Binomial coefficient (n, r)',mod:'Remainder (two arguments)',pow:'Power (two arguments)',recip:'Reciprocal',percent:'Percentage',tenpow:'10 to the power'};
-    const functionArity={frac:2,mod:2,pow:2,binom:2,nCr:2};
+    const FUNCTIONS={frac:'Fraction (numerator, denominator)',sqrt:'Square root',sin:'Sine',cos:'Cosine',tan:'Tangent',asin:'Inverse sine',acos:'Inverse cosine',atan:'Inverse tangent',sinh:'Hyperbolic sine',cosh:'Hyperbolic cosine',tanh:'Hyperbolic tangent',ln:'Natural logarithm',log:'Logarithm (x, optional base; default 10)',exp:'Exponential',abs:'Absolute value |x|',re:'Real part',im:'Imaginary part',Re:'Real part',Im:'Imaginary part',conj:'Complex conjugate',arg:'Complex argument',Arg:'Complex argument',floor:'Round down',ceil:'Round up',factorial:'Factorial',binom:'Binomial coefficient (n, k)',nCr:'Binomial coefficient (n, r)',mod:'Remainder (two arguments)',pow:'Power (two arguments)',recip:'Reciprocal',percent:'Percentage',tenpow:'10 to the power'};
+    FUNCTIONS.comb='Binomial coefficient (n, k; integers)';
+    const functionArity={frac:2,mod:2,pow:2,binom:2,nCr:2,comb:2};
+    for(const [name,definition] of Object.entries(specialFunctions)) {
+        FUNCTIONS[name]=definition.description;
+        if(definition.minArgs>1) functionArity[name]=definition.minArgs;
+    }
+    const functionOperatorLatex=name=>`\\operatorname{${name.replaceAll('_','\\_')}}`;
     const same=(a,b)=>a.every((v,i)=>Math.abs(v-b[i])<1e-10);
     const scalar=d=>same(d,D.scalar);
     function splitConversion(text) {
@@ -190,19 +196,6 @@
         function add(stopAtBar=false) {let n=multiply(stopAtBar); while(peek() && ['+','-'].includes(peek().type)) {const op=take().type;n={kind:op,left:n,right:multiply(stopAtBar)};}return n;}
         if(!tokens.length) throw Error('Enter an expression to get started.'); const tree=add(); if(pos<tokens.length) throw Error('Unexpected closing parenthesis.'); return {tree,used:[...used],usedPrefixes:[...usedPrefixes].map(([symbol,power])=>({symbol,power}))};
     }
-    function errorFunction(value) {
-        const x=Math.abs(value);
-        if(x>=6)return Math.sign(value); // Beyond this, erf rounds to ±1.
-        const squared=x*x;
-        // Positive-term expansion of exp(x²) · erf(x) avoids cancellation.
-        let term=1,sum=1;
-        for(let n=1;term>Number.EPSILON*sum;n++) {
-            term*=2*squared/(2*n+1);
-            sum+=term;
-        }
-        const magnitude=(2*x/Math.sqrt(Math.PI))*Math.exp(-squared)*sum;
-        return Math.sign(value)*Math.min(1,magnitude);
-    }
     function binomial(n,k) {
         if(!Number.isSafeInteger(n) || !Number.isSafeInteger(k) || n<0 || k<0) {
             throw Error('Binomial coefficients require nonnegative safe integers.');
@@ -227,9 +220,13 @@
         if(n.kind==='euler') return number(Math.E);
         if(n.kind==='postfix') return evaluateChild({kind:'function',name:n.op==='!'?'factorial':'percent',args:[n.child]});
         if(n.kind==='function') {
+            const special=Object.hasOwn(specialFunctions,n.name)?specialFunctions[n.name]:null;
             const expected=functionArity[n.name] || 1;
-            if(n.name==='log' && (n.args.length<1 || n.args.length>2))throw Error('log expects one or two arguments.');
-            if(n.name!=='log' && n.args.length!==expected) throw Error(`${n.name} expects ${expected} argument${expected===1?'':'s'}.`);
+            const maximum=special?.maxArgs ?? (n.name==='log'?2:expected);
+            if(n.args.length<expected || n.args.length>maximum) {
+                if(expected!==maximum) throw Error(`${n.name} expects one or two arguments.`);
+                throw Error(`${n.name} expects ${expected} argument${expected===1?'':'s'}.`);
+            }
             const a=evaluateChild(n.args[0]), ai=imaginary(a), dimless=scalar(a.dim), out=(v,i=0,dim=D.scalar)=>number(v,i,dim);
             if(a.absolute||a.absoluteUnit||a.wavelengthUnit) throw Error('Functions cannot be applied to absolute temperature or wavelength units.');
             if(n.name==='sqrt') {const [r,i]=cpow(a,number(0.5)); return out(r,i,a.dim.map(d=>d/2));}
@@ -244,11 +241,18 @@
             if(n.name==='frac') return evaluateChild({kind:'/',left:n.args[0],right:n.args[1]});
             if(n.name==='mod') {const b=evaluateChild(n.args[1]); if(!same(a.dim,b.dim)||ai||imaginary(b)) throw Error('mod requires real arguments with matching dimensions.'); if(!b.value) throw Error('Division by zero.'); return out(a.value%b.value,0,a.dim);}
             if(!dimless) throw Error(`${n.name} requires a dimensionless argument.`);
-            if(n.name==='erf') {
-                if(ai)throw Error('erf requires a real argument.');
-                return out(errorFunction(a.value));
+            if(special) {
+                const args=[a,...n.args.slice(1).map(evaluateChild)];
+                if(args.some(q=>!scalar(q.dim) || q.absolute || q.absoluteUnit || q.wavelengthUnit)) {
+                    throw Error(`${n.name} requires dimensionless arguments.`);
+                }
+                if(args.some(q=>imaginary(q) || !Number.isFinite(q.value))) throw Error(`${n.name} requires finite real arguments.`);
+                const value=special.evaluate(...args.map(q=>q.value));
+                if(Number.isNaN(value)) throw Error(`${n.name} arguments are outside its real domain.`);
+                if(!Number.isFinite(value)) throw Error(`${n.name} result is singular or outside the calculator’s numeric range.`);
+                return out(value);
             }
-            if(n.name==='binom'||n.name==='nCr') {
+            if(['binom','nCr','comb'].includes(n.name)) {
                 const b=evaluateChild(n.args[1]);
                 if(ai||imaginary(b)||!scalar(b.dim))throw Error('Binomial coefficients require real, dimensionless arguments.');
                 return out(binomial(a.value,b.value));
@@ -310,7 +314,7 @@
     function latex(n) {
         if(n.kind==='imaginary') return 'i';
         if(n.kind==='euler') return '\\mathrm{e}';
-        if(n.kind==='function') { const args=n.args.map(latex); if(n.name==='frac') return `\\frac{${args[0]}}{${args[1]}}`; if(n.name==='sqrt') return `{\\color{brown}\\sqrt{{\\color{black}${args[0]}}}}`; if(n.name==='abs') return `{\\color{brown}\\left|{\\color{black}${args[0]}}\\right|}`; return `{\\color{brown}\\operatorname{${n.name}}\\left({\\color{black}${args.join(', ')}}\\right)}`; }
+        if(n.kind==='function') { const args=n.args.map(latex); if(n.name==='frac') return `\\frac{${args[0]}}{${args[1]}}`; if(n.name==='sqrt') return `{\\color{brown}\\sqrt{{\\color{black}${args[0]}}}}`; if(n.name==='abs') return `{\\color{brown}\\left|{\\color{black}${args[0]}}\\right|}`; return `{\\color{brown}${functionOperatorLatex(n.name)}\\left({\\color{black}${args.join(', ')}}\\right)}`; }
         if(n.kind==='postfix') return `{${latex(n.child)}}${n.op==='%'?'\\%':'!'}`;
         if(n.kind==='number') {const parts=n.text.split('E'); return parts.length===2?`${parts[0]}\\times 10^{${Number(parts[1])}}`:n.text;}
         if(n.kind==='unit') {
@@ -522,5 +526,5 @@
         const [prefix,power]=found; return {value:choice.value/10**power,imag:(choice.imag||0)/10**power,label:prefix+choice.label,power,prefix};
     }
     function formatExpression(text) {return latex(parse(text).tree);}
-    return {units:U,constants,functions:FUNCTIONS,functionArity,dimensions:D,parse,ungroup,splitConversion,evaluate,formatExpression,conversions,requestedConversion,dimensionName,searchItems,constantItems,highlightTokens,completions,chooseDefault,scaledChoice};
+    return {units:U,constants,functions:FUNCTIONS,functionArity,functionOperatorLatex,dimensions:D,parse,ungroup,splitConversion,evaluate,formatExpression,conversions,requestedConversion,dimensionName,searchItems,constantItems,highlightTokens,completions,chooseDefault,scaledChoice};
 });

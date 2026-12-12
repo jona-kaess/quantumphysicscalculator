@@ -327,3 +327,62 @@ test('editable compound conversion units are accepted only with matching dimensi
     assert.throws(()=>engine.requestedConversion(gamma,'frac(GHz,m)'),/not compatible/);
     for(const target of ['frac(hbar,T)','2 m','sin(m)','m + m'])assert.throws(()=>engine.requestedConversion(engine.evaluate('1 m'),target),/valid unit/);
 });
+
+test('scalar special functions agree with SciPy reference values, including small tails',()=>{
+    // Reference values from scipy.special in SciPy 1.14.1.
+    const references=[
+        ['erfc(10)',2.0884875837625446e-45],['erfcx(50)',0.011281536265323772],
+        ['inverf(1E-12)',8.86226925452758e-13],['erfinv(0.994901)',1.9804024601874513],
+        ['erfcinv(1E-300)',26.209469960516124],['erfcinv(1.8)',-0.9061938024368232],
+        ['normcdf(-30)',4.906713927147908e-198],['Phi(1)',0.8413447460685429],
+        ['ndtri(1E-300)',-37.0470962993612],['norminv(0.975)',1.959963984540054],
+        ['log_ndtr(-40)',-804.6084420137539],['lognormcdf(8)',-6.220960574271743e-16],
+        ['gamma(0.5)',1.7724538509055159],['gamma(-1.5)',2.363271801207355],
+        ['gamma(171)',7.257415615308e306],['lgamma(-0.5)',1.2655121234846454],
+        ['lngamma(1000)',5905.220423209181],['gammasgn(-0.5)',-1],['rgamma(-0.5)',-0.28209479177387814],
+        ['digamma(-0.5)',0.03648997397857651],['beta(0.125,100)',4.238967145853505],
+        ['lnbeta(500,300)',-530.9482011382274],['j0(11.75)',-0.009669352567074832],
+        ['J0(12.01)',0.04992043031982556],['J1(-12.01)',0.22277320092970332],
+        ['y0(0.01)',-3.005455637083646],['Y0(12.01)',-0.22465530910012388],
+        ['y1(11.83)',-0.018708799108249786],['Y1(90)',-0.026187238607768715],
+        ['ellipk(0.999999)',8.294051463601061],['ellipe(-1E6)',1000.0043970243487],
+        ['W0(-0.3678)',-0.9793607149578258],['lambertw(1E-100)',1e-100],
+        ['lambertw(1E300)',684.2472086297608],['lambertw(-0.2,-1)',-2.5426413577735265],
+        ['Wm1(-1E-300)',-697.3227762954601],['sinc(1.5)',-0.2122065907891938],
+        ['sigmoid(-700)',9.85967654375977e-305],['logit(0.99)',4.595119850134589],
+        ['logsigmoid(30)',-9.357622968839737e-14],['exprel(-1000)',0.001],
+        ['entr(0.25)',0.34657359027997264],['xlogy(0.5,2)',0.34657359027997264],
+        ['xlog1py(1,1E-16)',1e-16],['expm1(1E-16)',1e-16],['log1p(-1E-16)',-1e-16]
+    ];
+    for(const [expression,expected] of references) {
+        const {value}=engine.evaluate(expression);
+        const relativeTolerance=/^[jJyY][01]/.test(expression)?1e-10:5e-12;
+        assert.ok(Math.abs(value-expected)<=relativeTolerance*Math.abs(expected),`${expression}: ${value} vs ${expected}`);
+    }
+    for(const [expression,expected] of [
+        ['rgamma(-2)',0],['sinc(0)',1],['sinc(2)',0],['ellipe(1)',1],['lambertw(-1/euler)',-1],
+        ['J0(0)',1],['cbrt(-8)',-2],['exp2(5)',32],['exp10(3)',1000],['comb(6,2)',15],
+        ['xlogy(0,0)',0],['xlog1py(0,-1)',0],['exprel(0)',1],['ndtri(0.5)',0]
+    ]) assert.equal(engine.evaluate(expression).value,expected,expression);
+    assert.deepEqual(engine.evaluate('gamma(4) * 2 m').dim,engine.dimensions.length);
+    assert.equal(engine.evaluate('3 psi').dim.join(','),engine.dimensions.pressure.join(','));
+});
+
+test('special-function arity, domains, and autocomplete work with the existing parser',()=>{
+    for(const expression of ['beta(2,3 m)','lambertw(-0.2,-1 s)','erf(1 kg)']) {
+        assert.throws(()=>engine.evaluate(expression),/dimensionless/,expression);
+    }
+    for(const expression of ['log_ndtr(i)','beta(2,3+i)','gamma(1E999)']) {
+        assert.throws(()=>engine.evaluate(expression),/finite real/,expression);
+    }
+    for(const expression of ['gamma(-2)','erfinv(1)','ndtri(0)','logit(1.1)','y0(-1)','ellipk(1)','beta(2,-1)','lambertw(-0.5)','lambertw(1,-1)']) {
+        assert.throws(()=>engine.evaluate(expression),/real domain/,expression);
+    }
+    assert.throws(()=>engine.evaluate('gamma(172)'),/numeric range/);
+    assert.throws(()=>engine.evaluate('beta(2)'),/2 arguments/);
+    assert.throws(()=>engine.evaluate('lambertw(0,0,0)'),/one or two arguments/);
+    assert.equal(engine.completions('log_nd',6).items[0].symbol,'log_ndtr');
+    assert.equal(engine.completions('normcdf',7).items[0].type,'function');
+    assert.equal(engine.highlightTokens('J0(0)')[0].type,'function');
+    assert.match(engine.formatExpression('log_ndtr(-3)'),/\\operatorname\{log\\_ndtr\}/);
+});

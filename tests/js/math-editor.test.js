@@ -94,3 +94,9 @@ test('symbol boundaries, decimal commas and compound conversion targets remain u
     const [expression,unit]=target.split(/\s+eq\s+/);
     close(engine.requestedConversion(engine.evaluate(expression),unit).value,engine.requestedConversion(engine.evaluate('gamma_e'),'GHz/T').value);
 });
+
+test('special function names with underscores, digits and aliases survive the math editor round trip',()=>{
+    for(const expression of ['log_ndtr(-3)','log_expit(-8)','J0(0)','beta(2,3)','Wm1(-0.2)','normcdf(1)']) {
+        assert.equal(math.fromLatex(math.toLatex(expression)),expression);
+    }
+});

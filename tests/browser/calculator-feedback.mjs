@@ -193,6 +193,16 @@ try {
             s=await state();assert.equal(s.error,'',JSON.stringify(s));
             assert.equal(s.result,value,name+' '+expression);
         }
+        for(const [expression,expected] of [
+            ['gamma(5)',24], ['J0(0)',1], ['normcdf(1)',0.84134474606854], ['log_ndtr(-3)',-6.60772622151035]
+        ]) {
+            await clear(); await type(expression);
+            s=await state();
+            assert.equal(s.error,'',JSON.stringify(s));
+            assert.match(s.latex,/operatorname/);
+            const value=await evaluate("PhysicsEngine.evaluate(document.getElementById('expression').value).value");
+            assert.ok(Math.abs(value-expected)<1e-10,name+' '+expression);
+        }
         console.log('PASS '+name+' conversion alias and scientific functions');
         if(touch) {
             await clear();await type('1m');
