@@ -386,3 +386,39 @@ test('special-function arity, domains, and autocomplete work with the existing p
     assert.equal(engine.highlightTokens('J0(0)')[0].type,'function');
     assert.match(engine.formatExpression('log_ndtr(-3)'),/\\operatorname\{log\\_ndtr\}/);
 });
+
+test('variable assignments preserve equals conversions and reserve existing symbols',()=>{
+    assert.deepEqual(engine.splitAssignment(' a = 1K '),{name:'a',expression:'1K'});
+    assert.deepEqual(engine.splitAssignment('sample_2='),{name:'sample_2',expression:''});
+    for(const text of ['1 m = cm','m = cm','K = degC','pi = 3','sin = 2','constructor = 1','a eq K']) {
+        assert.equal(engine.splitAssignment(text),null,text);
+    }
+    assert.deepEqual(engine.splitConversion('m = cm'),['m','cm']);
+});
+
+test('variable snapshots retain dimensions, complex values and conversion semantics',()=>{
+    const variables={a:engine.variableValue(engine.evaluate('1 K'),'1 K')};
+    const saved=engine.evaluate('2a','rad',variables);
+    assert.equal(saved.value,2);
+    assert.deepEqual(saved.dim,engine.dimensions.temperature);
+    assert.match(saved.latex,/#b9da84/);
+    let qty=engine.evaluate('a+a','rad',variables);
+    variables.offset=engine.variableValue(qty,'a+a');
+    variables.a=engine.variableValue(engine.evaluate('3 K'),'3 K');
+    assert.equal(engine.evaluate('offset','rad',variables).value,2);
+    assert.throws(()=>engine.evaluate('a + 1 m','rad',variables),/different dimensions/);
+    assert.throws(()=>engine.evaluate('a','rad'),/Unknown symbol/);
+    for(const [name,source] of [['z','(2+3i)*m'],['temp','20 degC'],['angle','90 deg'],['omega','1 rad_s']]) {
+        variables[name]=engine.variableValue(engine.evaluate(source),source);
+    }
+    qty=engine.evaluate('z','rad',variables);
+    assert.equal(qty.imag,3);
+    assert.deepEqual(qty.dim,engine.dimensions.length);
+    assert.throws(()=>engine.evaluate('temp*2','rad',variables),/cannot be multiplied/);
+    close(engine.evaluate('sin(angle)','deg',variables).value,1);
+    close(engine.requestedConversion(engine.evaluate('omega','rad',variables),'J','omega').value,engine.constants.hbar.value);
+    const items=engine.completions('copy = off',10,variables).items;
+    assert.equal(items[0].symbol,'offset');
+    assert.equal(items[0].type,'variable');
+    assert.deepEqual(engine.highlightTokens(' copy = a',variables).filter(token=>token.type==='variable').map(token=>token.text),['copy','a']);
+});

@@ -54,11 +54,13 @@ async function geometry(label) {
     assert.deepEqual(failures,[],label+' layout');
 }
 await call('Page.bringToFront');await call('Runtime.enable');await call('Page.enable');
-let savedSettings,savedCalculations;
+const variablesKey='physics-calculator-variables-v1';
+let savedSettings,savedCalculations,savedVariables;
 try {
     await call('Page.navigate',{url:origin+'?feedback-test='+Date.now()});await ready();
     savedSettings=await evaluate("localStorage.getItem('physics-calculator-settings-v1')");
     savedCalculations=await evaluate("localStorage.getItem('physics-calculator-saved-v1')");
+    savedVariables=await evaluate(`localStorage.getItem(${JSON.stringify(variablesKey)})`);
     await evaluate("localStorage.removeItem('physics-calculator-settings-v1')");await call('Page.reload',{ignoreCache:true});await ready();
     const formats=port!=='9333'?[['phone',null,null,true]]:[['laptop',1440,900,false],['tablet',820,1180,true],['tablet-landscape',1180,820,true],['phone-small',320,740,true]];
     for(const [name,width,height,touch] of formats.filter(([name])=>!process.env.TEST_FORMATS || process.env.TEST_FORMATS.split(',').includes(name))) {
@@ -69,6 +71,27 @@ try {
         await type('2+3'); // No tap, click or programmatic focus after load.
         assert.equal((await state()).result,'5',name+' expression focused on startup');
         console.log('PASS '+name+' typing works immediately on startup');
+        await evaluate(`localStorage.removeItem(${JSON.stringify(variablesKey)})`);
+        await call('Page.reload',{ignoreCache:true}); await ready();
+        if(touch) {
+            await clear(); await type('a');
+            await click('.MLK__layer.is-visible .MLK__toolbar [data-layer]');
+            await tapKeyText('=');
+            await type('1K');
+        } else await type('a = 1K');
+        assert.equal((await state()).result,'1K');
+        assert.equal(await evaluate(`localStorage.getItem(${JSON.stringify(variablesKey)})`),null);
+        if(touch) {
+            const saveVisible=await evaluate("document.getElementById('save-calculation').getClientRects().length>0");
+            await click(saveVisible?'#save-calculation':'#finish-editing');
+        } else await key('Enter','Enter','');
+        assert.equal((await state()).value,'a');
+        await call('Page.reload',{ignoreCache:true}); await ready();
+        await type('2*a');
+        const variableResult=await state();
+        assert.equal(variableResult.result,'2K');
+        assert.match(variableResult.latex,/#b9da84/);
+        console.log('PASS '+name+' persistent variable assignment and highlighting');
         await clear();await type('hbar 5');let s=await state();assert.equal(s.error,'',JSON.stringify(s));assert.match(s.value,/hbar\s+5/);assert.match(s.latex,/qpcC/);
         console.log('PASS '+name+' typed hbar followed by number');
         for(const expression of ['1 T','1T','1GHz']) {await clear();await type(expression);s=await state();assert.equal(s.error,'',JSON.stringify(s));assert.match(s.latex,/qpcU/,'Typed units use the same math symbols as suggestions');}
@@ -285,6 +308,7 @@ try {
 finally {
     if(savedSettings!==undefined)await evaluate(`(()=>{const value=${JSON.stringify(savedSettings)};if(value===null)localStorage.removeItem('physics-calculator-settings-v1');else localStorage.setItem('physics-calculator-settings-v1',value);})()`);
     if(savedCalculations!==undefined)await evaluate(`(()=>{const value=${JSON.stringify(savedCalculations)};if(value===null)localStorage.removeItem('physics-calculator-saved-v1');else localStorage.setItem('physics-calculator-saved-v1',value);})()`);
+    if(savedVariables!==undefined)await evaluate(`(()=>{const key=${JSON.stringify(variablesKey)},value=${JSON.stringify(savedVariables)};if(value===null)localStorage.removeItem(key);else localStorage.setItem(key,value);})()`);
     if(port==='9333'){await call('Emulation.clearDeviceMetricsOverride');await call('Emulation.setTouchEmulationEnabled',{enabled:false});}
     await call('Page.reload');socket.close();
 }

@@ -21,6 +21,7 @@
         return name?'\\'+name+' ':symbol;
     }
     const functionNameLatex=name=>`\\textcolor{#efc18d}{${engine.functionOperatorLatex(name)}}`;
+    const variableLatex=name=>`\\textcolor{${engine.variableColor}}{${engine.variableSymbolLatex(name)}}`;
     const alphabeticRows={
         qwerty:['qwertyuiop','asdfghjkl','zxcvbnm'],
         qwertz:['qwertzuiop','asdfghjkl','yxcvbnm'],
@@ -31,12 +32,13 @@
     function nodeLatex(node) {
         if(node.kind==='constant') return symbolLatex(node.text,'C');
         if(node.kind==='unit') return symbolLatex(node.text,'U');
+        if(node.kind==='variable') return variableLatex(node.text);
         if(node.kind==='number') {const [number,power]=node.text.split('E');return power===undefined?number:`${number}\\times10^{${power}}`;}
         if(node.kind==='imaginary') return '\\mathrm{i}';
         if(node.kind==='euler') return '\\operatorname{euler}';
         if(node.kind==='group') {
             const child=engine.ungroup(node);
-            return ['unit','constant','imaginary','euler'].includes(child.kind)?nodeLatex(child):`\\left(${nodeLatex(child)}\\right)`;
+            return ['unit','constant','variable','imaginary','euler'].includes(child.kind)?nodeLatex(child):`\\left(${nodeLatex(child)}\\right)`;
         }
         if(node.kind==='unary') return node.op+nodeLatex(node.child);
         if(node.kind==='postfix') return nodeLatex(node.child)+(node.op==='%'?'\\%':'!');
@@ -53,9 +55,11 @@
     }
     function toLatex(source,options={}) {
         if(!source.trim()) return '';
+        const assignment=engine.splitAssignment(source);
+        if(assignment) return variableLatex(assignment.name)+' = '+toLatex(assignment.expression,options);
         const [expression,target]=engine.splitConversion(source);
         if(target!==null) return toLatex(expression,options)+'\\;\\operatorname{eq}\\;'+toLatex(target,options);
-        try {const latex=nodeLatex(engine.parse(source).tree);return options.decimalSeparator===','?latex.replace(/\.(?=\d)/g,'{,}'):latex;}
+        try {const latex=nodeLatex(engine.parse(source,options.variables).tree);return options.decimalSeparator===','?latex.replace(/\.(?=\d)/g,'{,}'):latex;}
         catch {return source.replaceAll('\\','\\backslash ').replaceAll('*','\\cdot ').replaceAll('%','\\%');}
     }
     // Parse the editor's LaTeX into the calculator's existing, persistent syntax.
@@ -82,7 +86,7 @@
                 return /^[-+]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(value)?'^'+value+' ':'^('+value+')';
             }
             if(c==='_') return '_'+group().replace(/[()\s]/g,'');
-            if(c!=='\\') return ({'−':'-','×':'*','÷':'/','⁄':'/','ℏ':'hbar','π':'pi','α':'alpha','µ':'mu',';':',','=':' eq '})[c]||c;
+            if(c!=='\\') return ({'−':'-','×':'*','÷':'/','⁄':'/','ℏ':'hbar','π':'pi','α':'alpha','µ':'mu',';':',','=':' = '})[c]||c;
             const match=latex.slice(pos).match(/^[A-Za-z]+/);
             if(!match) {const escaped=latex[pos++]||'';return [',',';',':',' ','!'].includes(escaped)?(escaped==='!'?'':' '):escaped;}
             const command=match[0];pos+=command.length;
@@ -121,7 +125,8 @@
             }
             return result;
         }
-        return read().replace(/\s+/g,' ').trim();
+        const source=read().replace(/\s+/g,' ').trim();
+        return engine.splitAssignment(source)?source:source.replace(/(^| )=(?= |$)/g,'$1eq');
     }
     function wrapMathfield(field) {
         const style=document.createElement('style');
@@ -161,7 +166,7 @@
             return createHTML(template.innerHTML);
         };
     }
-    function attach(input,field,onKeyboardChange,options={}) {
+    function attach(input,field,onKeyboardChange,options={},getVariables=()=>({})) {
         if(!field || !rootAvailable()) return null;
         wrapMathfield(field);
         const keyboard=window.mathVirtualKeyboard;
@@ -271,7 +276,7 @@
                 const first=branchStart(end,Math.max(0,end-80));
                 for(let start=end-1;start>=first;start--) {
                     const latex=field.getValue(start,end,'latex');
-                    if(/\\[;, :]/.test(latex))break;
+                    if(/=|\\[;, :]/.test(latex))break;
                     let word;
                     try {
                         const text=fromLatex(latex);
@@ -298,7 +303,8 @@
             else if(Object.hasOwn(engine.functions,word)) {
                 if(latex.includes(engine.functionOperatorLatex(word)))return;
                 tex=functionNameLatex(word);
-            } else if(/\\qpc[CU]/.test(latex) && knownNames.some(name=>name.startsWith(word))) {
+            } else if(Object.hasOwn(getVariables(),word)) tex=variableLatex(word);
+            else if(/\\qpc[CU]/.test(latex) && knownNames.some(name=>name.startsWith(word))) {
                 // A complete symbol can be the beginning of a longer name:
                 // G → GHz, m → mu_B, c → cos. Keep that continuation editable.
                 tex='\\textcolor{#edf2f8}{'+word+'}';
@@ -369,7 +375,7 @@
         function sync() {
             if(input.value===source)return;
             source=input.value;syncing=true;
-            const latex=toLatex(source,preferences);
+            const latex=toLatex(source,{...preferences,variables:getVariables()});
             const options={silenceNotifications:true,selectionMode:'after'};
             // Treat a clear, restore, or example as its own edit. MathLive's
             // setValue resets the initial snapshot before the first edit.
@@ -385,11 +391,11 @@
             const range=nameAtCaret();
             const {start=field.position,end=field.position,word=''}=range || {};
             let prefix='';try {prefix=fromLatex(before);} catch {return {items:[]};}
-            const [,target]=engine.splitConversion(prefix);
-            if(target==='')return {...engine.completions(prefix,prefix.length),mathStart:field.position,mathEnd:field.position};
+            const target=engine.splitAssignment(prefix)?null:engine.splitConversion(prefix)[1];
+            if(target==='')return {...engine.completions(prefix,prefix.length,getVariables()),mathStart:field.position,mathEnd:field.position};
             if(!/^[A-Za-zµ][A-Za-z0-9µ_]*$/.test(word))return {items:[]};
             const context=target!==null?'eq '+word:word;
-            return {...engine.completions(context,context.length),mathStart:start,mathEnd:end};
+            return {...engine.completions(context,context.length,getVariables()),mathStart:start,mathEnd:end};
         }
         function insertItem(item,range) {
             if(range)field.selection={ranges:[[range.mathStart,range.mathEnd]],direction:'forward'};
@@ -397,6 +403,7 @@
             let tex;
             const argument=range?'#?':'#0';
             if(item.type==='constant' && engine.constants[item.symbol])tex=symbolLatex(item.symbol,'C');
+            else if(item.type==='variable')tex=variableLatex(item.symbol);
             else if(item.type==='unit')tex=symbolLatex(item.symbol,'U');
             else if(item.type==='operator')tex='\\;\\operatorname{eq}\\;';
             else if(item.symbol==='sqrt')tex=`\\sqrt{${argument}}`;
@@ -510,7 +517,7 @@
                 else {field.insert(event.key==='*'?'\\cdot ':',',{format:'latex',focus:true});readField();}
             }
         },true);
-        field.setValue(toLatex(source,preferences),{silenceNotifications:true});
+        field.setValue(toLatex(source,{...preferences,variables:getVariables()}),{silenceNotifications:true});
         function configure(next) {
             const original=field.value;
             let latex=original.replace(/\{,\}/g,'.');

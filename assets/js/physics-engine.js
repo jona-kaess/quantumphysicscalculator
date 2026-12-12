@@ -133,6 +133,18 @@
     const functionOperatorLatex=name=>`\\operatorname{${name.replaceAll('_','\\_')}}`;
     const same=(a,b)=>a.every((v,i)=>Math.abs(v-b[i])<1e-10);
     const scalar=d=>same(d,D.scalar);
+    const variableColor='#b9da84';
+    const variableSymbolLatex=name=>`\\mathrm{${name.replaceAll('_','\\_')}}`;
+    const variableName=/^[A-Za-z][A-Za-z0-9_]*$/;
+    function isVariableName(name) {
+        return variableName.test(name) && !['i','euler','eq'].includes(name)
+            && ![U,constants,legacyAliases,FUNCTIONS,Object.prototype].some(symbols=>Object.hasOwn(symbols,name));
+    }
+    function splitAssignment(text) {
+        const match=/^\s*([A-Za-z][A-Za-z0-9_]*)\s*=/.exec(text);
+        if(!match || !isVariableName(match[1])) return null;
+        return {name:match[1],expression:text.slice(match[0].length).trim()};
+    }
     function splitConversion(text) {
         const separator=/\s+eq(?:\s+|$)|^eq\s+|=/.exec(text);
         if(!separator)return [text.trim(),null];
@@ -151,7 +163,7 @@
         }
         return result;
     }
-    function parse(text) {
+    function parse(text,variables={}) {
         const tokens=tokenize(text); let pos=0; const used=new Set(), usedPrefixes=new Map();
         const peek=()=>tokens[pos], take=()=>tokens[pos++];
         function primary() {
@@ -165,6 +177,7 @@
             }
             if(t.type==='name' && t.value==='i') return {kind:'imaginary'};
             if(t.type==='name' && t.value==='euler') return {kind:'euler'};
+            if(t.type==='name' && Object.hasOwn(variables,t.value) && isVariableName(t.value)) return {kind:'variable',text:t.value};
             if(t.type==='name') {const symbol=U[t.value]?t.value:(legacyAliases[t.value]||t.value); if(!U[symbol]&&!constants[symbol]) throw Error(`Unknown symbol “${t.value}”. Use uppercase E for scientific notation.`); if(constants[symbol]) used.add(symbol); for(const key of U[symbol]?.constants||[]) used.add(key); if(U[symbol]?.prefix) usedPrefixes.set(U[symbol].prefix,Math.round(Math.log10(prefixes[U[symbol].prefix]))); return {kind:U[symbol]?'unit':'constant',text:symbol};}
             if(t.type==='(') {const node=add(); if(!peek()||take().type!==')') throw Error('Missing closing parenthesis.'); return {kind:'group',child:node};}
             if(t.type==='|') {
@@ -209,8 +222,8 @@
         }
         return Number(value);
     }
-    function evaluateNode(n, angleMode='rad') {
-        const evaluateChild=node=>evaluateNode(node,angleMode);
+    function evaluateNode(n, angleMode, variables) {
+        const evaluateChild=node=>evaluateNode(node,angleMode,variables);
         const imaginary=q=>q.imag??0;
         const number=(r,i=0,dim=D.scalar)=>({value:r,imag:i,dim});
         const multiplication=(a,b)=>[a.value*b.value-imaginary(a)*imaginary(b),a.value*imaginary(b)+imaginary(a)*b.value];
@@ -290,6 +303,7 @@
         if(n.kind==='number') return {value:Number(n.text),dim:D.scalar};
         if(n.kind==='unit') {const u=U[n.text]; return {value:u.factor,dim:u.dim,unit:n.text,angle:n.text==='deg'||n.text==='rad',absoluteUnit:!!u.absolute,wavelengthUnit:!!u.wavelength,temperatureDifference:n.text==='deltaC'||n.text==='deltaF'};}
         if(n.kind==='constant') {const c=constants[n.text]; return {value:c.value,dim:c.dim};}
+        if(n.kind==='variable') return {...variables[n.text]};
         if(n.kind==='group') return evaluateChild(n.child);
         if(n.kind==='unary') {const a=evaluateChild(n.child); if(a.absolute) throw Error('An absolute temperature cannot be negated.'); return {...a,value:n.op==='-'?-a.value:a.value,imag:n.op==='-'?-imaginary(a):imaginary(a)};}
         const a=evaluateChild(n.left), b=evaluateChild(n.right);
@@ -324,9 +338,10 @@
             return `{\\color{teal}${symbols[n.text]||rendered}}`;
         }
         if(n.kind==='constant') return `{\\color{purple}${constants[n.text].latex}}`;
+        if(n.kind==='variable') return `{\\color{${variableColor}}${variableSymbolLatex(n.text)}}`;
         if(n.kind==='group') {
             const child=ungroup(n);
-            return ['unit','constant','imaginary','euler'].includes(child.kind)?latex(child):`\\left(${latex(child)}\\right)`;
+            return ['unit','constant','variable','imaginary','euler'].includes(child.kind)?latex(child):`\\left(${latex(child)}\\right)`;
         }
         if(n.kind==='unary') return n.op+latex(n.child);
         if(n.kind==='/') {
@@ -346,7 +361,7 @@
         if(n.kind==='*' && n.implicit && numeric && unit) return `${latex(n.left)}\\, ${latex(n.right)}`;
         return `${latex(n.left)} ${n.kind==='*'?'\\cdot':n.kind} ${latex(n.right)}`;
     }
-    function evaluate(text, angleMode='rad') {if(!['rad','deg'].includes(angleMode)) throw Error('Unknown angle mode.'); const parsed=parse(text), result=evaluateNode(parsed.tree,angleMode); if(!Number.isFinite(result.value) || !Number.isFinite(result.imag??0) || result.dim.some(x=>!Number.isFinite(x))) throw Error('Result is not finite.'); if(result.absoluteUnit||result.wavelengthUnit) throw Error('Enter a numerical value before this unit.'); if(result.absolute && result.value<0) throw Error('Absolute temperature cannot be below zero kelvin.'); return {...result,latex:latex(parsed.tree),used:parsed.used,usedPrefixes:parsed.usedPrefixes};}
+    function evaluate(text, angleMode='rad',variables={}) {if(!['rad','deg'].includes(angleMode)) throw Error('Unknown angle mode.'); const parsed=parse(text,variables), result=evaluateNode(parsed.tree,angleMode,variables); if(!Number.isFinite(result.value) || !Number.isFinite(result.imag??0) || result.dim.some(x=>!Number.isFinite(x))) throw Error('Result is not finite.'); if(result.absoluteUnit||result.wavelengthUnit) throw Error('Enter a numerical value before this unit.'); if(result.absolute && result.value<0) throw Error('Absolute temperature cannot be below zero kelvin.'); return {...result,latex:latex(parsed.tree),used:parsed.used,usedPrefixes:parsed.usedPrefixes};}
     function dimensionName(dim) {const name=Object.entries(D).find(([,d])=>same(d,dim))?.[0]; return name==='magnetic'?'magnetic flux density':name==='pressure'?'pressure / energy density':name||'composite quantity';}
     function conversions(result) {
         if(result.imag) {
@@ -372,6 +387,15 @@
         if(same(result.dim,D.energy)) {for(const [key,label,via,used] of [['Hz_energy','Hz','E = h\\nu',['h']],['rad_s_energy','rad/s','E = \\hbar\\omega',['hbar']],['K_energy','K','E = k_B T',['k_B']],['T_energy','T','E = \\mu_B B',['mu_B']]]) list.push({key,label,via,constants:used,value:result.value/U[key].factor,group:'Energy equivalent',prefixable:true}); if(result.value>0 && !result.imag) list.push({key:'nm_energy',label:'nm',via:'E = hc/\\lambda',constants:['h','c'],value:H*C/result.value*1e9,group:'Energy equivalent'});}
         return list.map(row=>({...row,key:row.key||row.label}));
     }
+    function isAngularFrequency(result, source) {
+        return same(result.dim,D.frequency) && (result.angle ||
+            tokenize(source).some(t=>t.type==='name' && (U[t.value]?.base||t.value)==='rad_s'));
+    }
+    function variableValue(result, expression) {
+        return {value:result.value,imag:result.imag??0,dim:result.dim,
+            angle:!!(result.angle || isAngularFrequency(result,expression)),
+            absolute:!!result.absolute,temperatureDifference:!!result.temperatureDifference};
+    }
     function requestedConversion(result, target, source='') {
         target=target.trim();
         if(!target) throw Error('Enter a unit after eq.');
@@ -379,7 +403,7 @@
         // A target energy unit may be requested from a frequency, temperature,
         // magnetic flux density or wavelength. Preserve the original dimensions
         // unless this conversion is explicitly requested.
-        const sourceAngular=same(result.dim,D.frequency) && (result.angle || tokenize(source).some(t=>t.type==='name' && (U[t.value]?.base||t.value)==='rad_s'));
+        const sourceAngular=isAngularFrequency(result,source);
         const targetAngular=unit && (unit.base||target)==='rad_s';
         const equivalentTarget=unit && (same(unit.dim,D.energy) || same(unit.dim,D.frequency) || same(unit.dim,D.temperature) || same(unit.dim,D.magnetic) || same(unit.dim,D.length));
         const angularChange=unit && same(result.dim,D.frequency) && same(unit.dim,D.frequency) && !!sourceAngular!==!!targetAngular;
@@ -466,13 +490,15 @@
         return [...seen.values()];
     }
     // Highlight independently of parsing so partially typed expressions remain usable.
-    function highlightTokens(text) {
+    function highlightTokens(text,variables={}) {
+        const assignment=splitAssignment(text), definitionStart=assignment?text.search(/\S/):-1;
         const pattern=/(?:\d+(?:\.\d*)?|\.\d+)(?:E[+-]?\d+)?|[A-Za-zµ_][A-Za-z0-9µ_]*|[()=]/g;
         const parts=[], parentheses=[]; let end=0, match, previousType='plain';
         while((match=pattern.exec(text))) {
             if(match.index>end) parts.push({text:text.slice(end,match.index),type:'plain'});
             const symbol=match[0];
-            let type=['eq','='].includes(symbol)?'operator':Object.hasOwn(FUNCTIONS,symbol)?'function':Object.hasOwn(U,symbol)?'unit':Object.hasOwn(constants,symbol)||['i','euler'].includes(symbol)?'constant':'plain';
+            let type=['eq','='].includes(symbol)?'operator':Object.hasOwn(FUNCTIONS,symbol)?'function':Object.hasOwn(U,symbol)?'unit':Object.hasOwn(constants,symbol)||['i','euler'].includes(symbol)?'constant':
+                Object.hasOwn(variables,symbol) || (match.index===definitionStart && symbol===assignment?.name)?'variable':'plain';
             if(symbol==='(') {const isFunction=previousType==='function' && /^\s*$/.test(text.slice(end,match.index)); parentheses.push(isFunction); if(isFunction) type='function';}
             else if(symbol===')' && parentheses.pop()) type='function';
             parts.push({text:symbol,type}); previousType=symbol==='('||symbol===')'?'plain':type; end=pattern.lastIndex;
@@ -480,9 +506,9 @@
         if(end<text.length) parts.push({text:text.slice(end),type:'plain'});
         return parts;
     }
-    function completions(text, cursor) {
+    function completions(text, cursor,variables={}) {
         const before=text.slice(0,cursor), token=before.match(/[A-Za-zµ_][A-Za-z0-9µ_]*$/);
-        const [,target]=splitConversion(before);
+        const target=splitAssignment(before)?null:splitConversion(before)[1];
         if(target==='') {
             const common=['eV','J','Hz','rad_s','K','T','m','s'];
             return {start:cursor,end:cursor,items:common.map(symbol=>({...U[symbol],type:'unit'}))};
@@ -490,7 +516,8 @@
         if(!token) return {start:cursor,end:cursor,items:[]};
         const unitItems=Object.values(U).map(u=>({symbol:u.symbol,name:u.name,type:'unit'}));
         const afterEq=target!==null && /^[A-Za-zµ_][A-Za-z0-9µ_]*$/.test(target);
-        const pool=afterEq?unitItems:[...constantItems(),...Object.entries(FUNCTIONS).map(([symbol,name])=>({symbol,name,type:'function'})),{symbol:'eq',name:'Convert result to a unit',type:'operator'},{symbol:'i',name:'Imaginary unit',type:'constant'},{symbol:'euler',name:'Euler number',type:'constant'},...unitItems];
+        const variableItems=Object.keys(variables).map(symbol=>({symbol,name:'Saved variable',type:'variable'}));
+        const pool=afterEq?unitItems:[...variableItems,...constantItems(),...Object.entries(FUNCTIONS).map(([symbol,name])=>({symbol,name,type:'function'})),{symbol:'eq',name:'Convert result to a unit',type:'operator'},{symbol:'i',name:'Imaginary unit',type:'constant'},{symbol:'euler',name:'Euler number',type:'constant'},...unitItems];
         const items=searchItems(pool,token[0]);
         const remainder=text.slice(cursor).match(/^[A-Za-z0-9µ_]*/)[0];
         return {start:cursor-token[0].length,end:cursor+remainder.length,items};
@@ -525,6 +552,6 @@
         if(!found) return {value:choice.value,imag:choice.imag||0,label:choice.label,power:0,prefix:''};
         const [prefix,power]=found; return {value:choice.value/10**power,imag:(choice.imag||0)/10**power,label:prefix+choice.label,power,prefix};
     }
-    function formatExpression(text) {return latex(parse(text).tree);}
-    return {units:U,constants,functions:FUNCTIONS,functionArity,functionOperatorLatex,dimensions:D,parse,ungroup,splitConversion,evaluate,formatExpression,conversions,requestedConversion,dimensionName,searchItems,constantItems,highlightTokens,completions,chooseDefault,scaledChoice};
+    function formatExpression(text,variables={}) {return latex(parse(text,variables).tree);}
+    return {units:U,constants,functions:FUNCTIONS,functionArity,functionOperatorLatex,variableColor,variableSymbolLatex,isVariableName,splitAssignment,variableValue,dimensions:D,parse,ungroup,splitConversion,evaluate,formatExpression,conversions,requestedConversion,dimensionName,searchItems,constantItems,highlightTokens,completions,chooseDefault,scaledChoice};
 });

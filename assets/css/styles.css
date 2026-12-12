@@ -42,6 +42,7 @@ a { color:var(--accent); }
 .syntax-active #expression::selection { color:transparent; background:#3e5879; }
 .syntax-unit,.unit-color { color:var(--unit); }
 .syntax-constant,.constant-color { color:var(--constant); }
+.syntax-variable,.variable-color { color:#b9da84; }
 .syntax-function,.function-color { color:#efc18d; }
 .syntax-operator { color:#b5c8df; }
 .math-mode .expression-highlight { display:none; }

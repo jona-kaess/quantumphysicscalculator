@@ -6,6 +6,21 @@
     const savedKey='physics-calculator-saved-v1';
     const readStorage=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback;}catch{return fallback;}};
     const writeStorage=(key,value)=>{try{localStorage.setItem(key,JSON.stringify(value));return true;}catch{return false;}};
+    const variablesKey='physics-calculator-variables-v1';
+    function readVariables() {
+        const saved=readStorage(variablesKey,{});
+        return Object.fromEntries(Object.entries(saved && typeof saved==='object'?saved:{}).filter(([name,value])=>
+            engine.isVariableName(name) && Number.isFinite(value?.value) && Number.isFinite(value.imag)
+                && Array.isArray(value.dim) && value.dim.length===7 && value.dim.every(Number.isFinite)
+        ));
+    }
+    let variables=readVariables(), currentAssignment=null, currentExpression='';
+    window.addEventListener('storage',event=>{
+        if(event.key!==variablesKey && event.key!==null) return;
+        variables=readVariables();
+        update();
+        renderSaved();
+    });
     const settingsKey='physics-calculator-settings-v1';
     let preferences=CalculatorSettings.normalize(readStorage(settingsKey,{}));
     $('angle-mode').value=preferences.angleMode==='deg'?'1':'0';
@@ -51,7 +66,7 @@
     function highlightExpression() {
         const layer=$('expression-highlight');
         layer.replaceChildren();
-        for(const part of engine.highlightTokens(input.value)) {
+        for(const part of engine.highlightTokens(input.value,variables)) {
             if(part.type==='plain') layer.append(document.createTextNode(part.text));
             else {const span=document.createElement('span'); span.className=`syntax-${part.type}`; span.textContent=part.text; layer.append(span);}
         }
@@ -79,6 +94,8 @@
     function refreshAnswer() {
         const valid=!!currentResult;
         for(const id of ['result-details','save-calculation','copy-latex']) $(id).disabled=!valid;
+        $('save-calculation').textContent=currentAssignment?'Set variable':'Save';
+        $('finish-editing').textContent=currentAssignment && valid?'Set':'Done';
         const incomplete=mathEditor?.field.dataset.incomplete==='true';
         $('empty-result').textContent=incomplete?'Complete the expression to see its result.':'Your result appears as you type.';
         $('empty-result').hidden=!!input.value.trim() && !incomplete || !!mathEditor?.field.dataset.parseError;
@@ -143,7 +160,7 @@
         const exact=$('result-unit-search').value.trim(), query=exact.toLowerCase(), select=$('result-unit'); select.replaceChildren();
         if(exact && currentResult) {
             try {
-                const choice=engine.requestedConversion(currentResult,exact,engine.splitConversion(input.value)[0]);
+                const choice=engine.requestedConversion(currentResult,exact,currentExpression);
                 if(!choice.convertedResult && !resultChoices.some(row=>row.key===choice.key)) resultChoices.push(choice);
             } catch { /* Search terms need not be complete unit expressions. */ }
         }
@@ -169,18 +186,23 @@
         refreshHistory();
         highlightExpression();
         const text=input.value.trim(), panel=$('result-panel');
+        currentAssignment=engine.splitAssignment(text);
         $('clear-expression').hidden=!input.value; $('mobile-result').hidden=true;
         if(mathEditor?.field.dataset.incomplete==='true') {currentLatex='';currentResult=null;panel.hidden=true;$('calculator-error').textContent='';refreshAnswer();return;}
         if(mathEditor?.field.dataset.parseError) {currentLatex='';currentResult=null;panel.hidden=true;$('calculator-error').textContent=mathEditor.field.dataset.parseError;refreshAnswer();return;}
         if(!text) { currentLatex=''; currentResult=null; $('calculator-error').textContent=''; $('expression-preview').hidden=true; $('input-prefixes').hidden=true; $('expression-preview').replaceChildren(); panel.hidden=true; refreshAnswer(); return; }
         try {
-            const [expression,target]=engine.splitConversion(text);
-            const result=engine.evaluate(expression,$('angle-mode').value==='1'?'deg':'rad');
+            const [expression,target]=currentAssignment?[currentAssignment.expression,null]:engine.splitConversion(text);
+            currentExpression=expression;
+            if(currentAssignment && !expression) throw Error('Enter a value for '+currentAssignment.name+'.');
+            const result=engine.evaluate(expression,$('angle-mode').value==='1'?'deg':'rad',variables);
             const requested=target!==null?engine.requestedConversion(result,target,expression):null;
             currentResult=requested?.convertedResult||result; currentUsed=result.used; currentConversion=requested?.sourceFactor?requested:null;
-            currentLatex=result.latex; $('calculator-error').textContent=''; panel.hidden=false; $('expression-preview').hidden=false;
+            const definition=currentAssignment?
+                `{\\color{${engine.variableColor}}${engine.variableSymbolLatex(currentAssignment.name)}} = `:'';
+            currentLatex=definition+result.latex; $('calculator-error').textContent=''; panel.hidden=false; $('expression-preview').hidden=false;
             const preview=currentConversion?(currentConversion.sourceReciprocal?`${currentConversion.sourceFactor}{${result.latex}}`:`${currentConversion.sourceFactor} \\cdot \\left(${result.latex}\\right)`):result.latex;
-            renderMath($('expression-preview'),preview);
+            renderMath($('expression-preview'),definition+preview);
             currentInputPrefixes=result.usedPrefixes; showInputPrefixes();
             $('dimension-tag').textContent=engine.dimensionName(currentResult.dim);
             resultChoices=engine.conversions(currentResult); if(requested) resultChoices.unshift(requested); $('conversion-section').hidden=!resultChoices.length;
@@ -197,6 +219,24 @@
         } catch(err) {currentResult=null; currentLatex=''; panel.hidden=true; $('calculator-error').textContent=err.message; $('expression-preview').hidden=true; $('input-prefixes').hidden=true; $('expression-preview').replaceChildren();}
         finally {refreshAnswer();}
     }
+    function setVariable() {
+        if(!currentAssignment || !currentResult) return false;
+        const {name,expression}=currentAssignment;
+        const next={...readVariables(),[name]:engine.variableValue(currentResult,expression)};
+        if(!writeStorage(variablesKey,next)) {
+            $('action-status').textContent='Could not save the variable in browser storage.';
+            return true;
+        }
+        variables=next;
+        input.value=name;
+        manualUnit=false;
+        $('result-unit-search').value='';
+        update();
+        renderSaved();
+        hideSuggestions();
+        $('action-status').textContent=`Variable ${name} saved.`;
+        return true;
+    }
     function hideSuggestions() {
         $('autocomplete-list').hidden=true; $('next-suggestions').hidden=true;
         input.setAttribute('aria-expanded','false'); input.removeAttribute('aria-activedescendant'); suggestions=[];
@@ -210,7 +250,7 @@
     function showSuggestions() {
         if(suggestionPointerActive)return;
         if(!(mathEditor?mathEditor.hasFocus():document.activeElement===input) || $('insert-menu').open) return hideSuggestions();
-        completionRange=mathEditor?mathEditor.completions():engine.completions(input.value,input.selectionStart);
+        completionRange=mathEditor?mathEditor.completions():engine.completions(input.value,input.selectionStart,variables);
         suggestions=completionRange.items; suggestionIndex=0; suggestionPage=0;
         const list=$('autocomplete-list'); list.replaceChildren();
         if(!suggestions.length) return hideSuggestions();
@@ -218,7 +258,7 @@
         suggestions.forEach((item,index)=>{
             const option=document.createElement('button'), symbol=document.createElement('strong'), description=document.createElement('span');
             option.type='button'; option.id=`completion-${index}`; option.className='autocomplete-option'; option.setAttribute('role','option');
-            symbol.className=item.type==='unit'?'unit-color':item.type==='function'||item.type==='operator'?'function-color':'constant-color'; symbol.textContent=item.symbol; description.textContent=item.name;
+            symbol.className=item.type==='variable'?'variable-color':item.type==='unit'?'unit-color':item.type==='function'||item.type==='operator'?'function-color':'constant-color'; symbol.textContent=item.symbol; description.textContent=item.name;
             option.append(symbol,description);
             option.addEventListener('pointerdown',event=>{if(event.button!==0)return;event.preventDefault();suggestionPointerActive=true;});
             option.addEventListener('click',()=>{suggestionPointerActive=false;acceptSuggestion(index);});
@@ -276,6 +316,7 @@
     document.addEventListener('click',e=>{if(mathEditor?.hasFocus())return;if(e.target!==input && e.target!==mathEditor?.field && !$('autocomplete-list').contains(e.target) && !e.target.closest('#next-suggestions')) hideSuggestions();});
     input.addEventListener('keydown',e=>{
         if(e.isComposing) return;
+        if(e.key==='Enter' && !e.shiftKey && setVariable()) {e.preventDefault();return;}
         if(e.key==='Enter' && !e.shiftKey && $('autocomplete-list').hidden) {e.preventDefault(); input.blur(); return;}
         if($('autocomplete-list').hidden || e.ctrlKey || e.metaKey || e.altKey) return;
         if(e.key==='ArrowDown'||e.key==='ArrowUp') {e.preventDefault(); suggestionIndex=(suggestionIndex+(e.key==='ArrowDown'?1:-1)+suggestions.length)%suggestions.length; markSuggestion();}
@@ -302,7 +343,7 @@
     });
     function savedResult(item) {
         const [expression]=engine.splitConversion(item.expression);
-        const result=item.result || engine.evaluate(expression,item.angle==='deg'?'deg':'rad');
+        const result=item.result || engine.evaluate(expression,item.angle==='deg'?'deg':'rad',variables);
         const choices=engine.conversions(result);
         let choice=choices.find(row=>row.key===item.unit);
         if(item.unit?.startsWith('eq:')) choice=engine.requestedConversion(result,item.unit.slice(3));
@@ -331,7 +372,7 @@
             try {
                 const [expression,target]=engine.splitConversion(item.expression);
                 const suffix=target?`\\;\\mathrm{eq}\\;${engine.formatExpression(target)}`:'';
-                renderMath(formula,engine.formatExpression(expression)+suffix);
+                renderMath(formula,engine.formatExpression(expression,variables)+suffix);
             } catch { /* Keep the original text for entries that cannot be parsed. */ }
             try {
                 const saved=savedResult(item); resultDisplay.className='saved-result'; renderMath(resultDisplay,`= ${saved.tex}`);
@@ -340,7 +381,7 @@
             } catch {useResult.hidden=true; resultDisplay.textContent='Result unavailable'; resultDisplay.className='saved-result';}
         });
     }
-    $('save-calculation').addEventListener('click',()=>{if(!currentLatex) {$('action-status').textContent='Enter a valid expression first.'; return;} const entries=readStorage(savedKey,[]); if(!Array.isArray(entries)) return; entries.unshift({expression:input.value,angle:$('angle-mode').value==='1'?'deg':'rad',unit:selectedUnit,result:currentResult}); $('action-status').textContent=writeStorage(savedKey,entries)?'Calculation saved.':'Could not save in browser storage.'; renderSaved();});
+    $('save-calculation').addEventListener('click',()=>{if(setVariable()) return;if(!currentLatex) {$('action-status').textContent='Enter a valid expression first.'; return;} const entries=readStorage(savedKey,[]); if(!Array.isArray(entries)) return; entries.unshift({expression:input.value,angle:$('angle-mode').value==='1'?'deg':'rad',unit:selectedUnit,result:currentResult}); $('action-status').textContent=writeStorage(savedKey,entries)?'Calculation saved.':'Could not save in browser storage.'; renderSaved();});
     document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&['k','e','y'].includes(e.key.toLowerCase())) {e.preventDefault();openMenu({k:'constants',e:'units',y:'functions'}[e.key.toLowerCase()]);} else if(e.key==='Escape'&&$('insert-menu').open){closeMenu();input.focus();}});
     ['hbar * 10 GHz','sqrt(16) + 2^3','sin(30 deg)','300 K eq eV','(2+3i)*2','20 degC - 10 degC','2 kg * 9.81 m / s^2','1 erg eq J'].forEach(example=>{const b=document.createElement('button');b.type='button';b.className='example-button';b.textContent=example;b.addEventListener('click',()=>{closeDialogs();input.value=example;input.focus();manualUnit=false;$('result-unit-search').value='';update();});$('examples').append(b);});
     $('angle-toggle').addEventListener('click',()=>{
@@ -358,7 +399,7 @@
         $('expand-expression').textContent=expanded?'Collapse':'Expand';
         input.focus({preventScroll:true});
     });
-    $('finish-editing').addEventListener('click',()=>{input.blur(); hideSuggestions();});
+    $('finish-editing').addEventListener('click',()=>{setVariable(); input.blur(); hideSuggestions();});
     $('result-details').addEventListener('click',()=>openDialog('details-dialog'));
     $('saved-button').addEventListener('click',()=>openDialog('saved-dialog'));
     $('examples-button').addEventListener('click',()=>openDialog('examples-dialog'));
@@ -397,7 +438,7 @@
     if(window.PhysicsMath && window.MathfieldElement) {
         MathfieldElement.soundsDirectory=null;
         MathfieldElement.computeEngine=null;
-        mathEditor=PhysicsMath.attach(input,$('math-expression'),syncViewport,preferences);
+        mathEditor=PhysicsMath.attach(input,$('math-expression'),syncViewport,preferences,()=>variables);
         $('expression-history').hidden=false;
         for(const [id,redo] of [['undo-expression',false],['redo-expression',true]]) {
             $(id).addEventListener('click',()=>mathEditor.stepHistory(redo));
@@ -409,6 +450,7 @@
         $('math-expression').addEventListener('selection-change',showSuggestions);
         $('math-expression').addEventListener('keydown',event=>{
             if(event.isComposing)return;
+            if(event.key==='Enter' && !event.shiftKey && setVariable()) {event.preventDefault();event.stopPropagation();return;}
             if(!$('autocomplete-list').hidden && ['ArrowDown','ArrowUp','Enter','Tab','Escape'].includes(event.key)) {
                 event.preventDefault();event.stopPropagation();
                 if(event.key==='ArrowDown'||event.key==='ArrowUp') {suggestionIndex=(suggestionIndex+(event.key==='ArrowDown'?1:-1)+suggestions.length)%suggestions.length;markSuggestion();}

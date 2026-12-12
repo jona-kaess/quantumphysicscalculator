@@ -100,3 +100,16 @@ test('special function names with underscores, digits and aliases survive the ma
         assert.equal(math.fromLatex(math.toLatex(expression)),expression);
     }
 });
+
+test('assignments and colored variable references round trip through LaTeX',()=>{
+    const variables={a:{value:1,imag:0,dim:engine.dimensions.temperature}};
+    for(const source of ['a = 1K','sample_2 = 2*a','copy = a + 1 K']) {
+        const latex=math.toLatex(source,{variables});
+        assert.match(latex,/#b9da84/);
+        const roundTrip=engine.splitAssignment(math.fromLatex(latex));
+        assert.equal(roundTrip.name,engine.splitAssignment(source).name);
+        assert.equal(engine.evaluate(roundTrip.expression,'rad',variables).value,source.startsWith('a')?1:2);
+    }
+    assert.equal(math.fromLatex('a=1'),'a = 1');
+    assert.equal(math.fromLatex('m=cm'),'m eq cm');
+});
