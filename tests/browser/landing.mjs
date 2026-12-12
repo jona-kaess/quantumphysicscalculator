@@ -98,16 +98,48 @@ try {
         assert.equal(await evaluate('document.documentElement.lang'),'de','Explicit language survives reload');
         await language('en');
         assert.match(await evaluate('document.querySelector("meta[name=description]").content'),/Your physics calculator/);
-        for(const selector of ['.site-header .button','.hero-actions .button','.final-cta .button','.site-footer nav a:last-child']) {
-            await click(selector,touch);await ready('#math-expression:not([hidden])');
-            assert.equal(await evaluate('location.pathname.endsWith("/index.html")'),true,name+' CTA opens calculator');
-            await navigate('landing.html');
-        }
+        await click('.hero-actions .button',touch);await ready('#math-expression:not([hidden])');
+        assert.equal(await evaluate('location.pathname.endsWith("/index.html")'),true,name+' CTA opens calculator');
+        assert.equal(await evaluate('document.querySelector("#expression").value'),'','Blank calculator stays blank');
+
+        await navigate('landing.html');
         await click('.hero-actions .text-link',touch);
-        assert.equal(await evaluate('location.hash'),'#so-gehts');
-        await click('.workflow-copy .text-link',touch);await ready('h1');
+        assert.equal(await evaluate('location.hash'),'#demo');
+        await click('[data-demo="constants"]',touch);
+        assert.equal(await evaluate('document.querySelector("#demo-expression").value'),'k_B * 300 K eq meV');
+        assert.equal(await evaluate('document.querySelector("[data-demo=constants]").getAttribute("aria-pressed")'),'true');
+        await language('de');
+        assert.match(await evaluate('document.querySelector("[data-preview=constants] strong").textContent'),/25,852/);
+        await click('.demo-submit',touch);await ready('#math-expression:not([hidden])');
+        assert.equal(await evaluate('document.querySelector("#expression").value'),'k_B * 300 K eq meV');
+        assert.match(await evaluate('document.querySelector("#mobile-result-value").textContent'),/25\.8519998/);
+        assert.equal(await evaluate('document.querySelector("#math-expression").hasFocus()'),true);
+
+        await navigate('landing.html');
+        await click('[data-demo="units"]',touch);
+        assert.equal(await evaluate('document.querySelector("#demo-expression").value'),'532 nm eq eV');
+        await evaluate(`(()=>{const input=document.querySelector('#demo-expression');input.value='2+3';input.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+        assert.equal(await evaluate('document.querySelector("#demo-custom").hidden'),false);
+        assert.equal(await evaluate('document.querySelectorAll(".preview-answer:not([hidden])").length'),0);
+        await click('.demo-submit',touch);await ready('#math-expression:not([hidden])');
+        assert.equal(await evaluate('location.search'),'','Custom expressions are not sent in a request');
+        assert.equal(await evaluate('document.querySelector("#expression").value'),'2+3');
+        assert.equal(await evaluate('document.querySelector("#mobile-result-value").textContent'),'5');
+
+        await navigate('landing.html');
+        await click('.nav-guide',touch);await ready('.guide-page h1');
         assert.equal(await evaluate('location.pathname.endsWith("/guide.html")'),true);
-        console.log(`PASS ${name}: English/German layout, language persistence, images, calculator links and guide`);
+        assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth+1'),name+' guide width');
+        const pictures=await evaluate(`(async()=>{const images=[...document.querySelectorAll('.guide-hero img,.guide-step img')];
+            for(const image of images){image.scrollIntoView({block:'center'});await image.decode();}
+            return images.length;})()`);
+        assert.equal(pictures,4);
+        assert.equal(await evaluate('document.querySelectorAll(".guide-reference details[open]").length'),0);
+        await click('.guide-reference summary',touch);
+        assert.equal(await evaluate('document.querySelector(".guide-reference details").open'),true);
+        await screenshot(name+'-guide',true);
+        await evaluate("localStorage.setItem('physics-calculator-landing-language-v1','en')");
+        console.log(`PASS ${name}: bilingual landing, preset and custom handoff, illustrated guide`);
     }
     await navigate('landing.html');
     await evaluate("localStorage.setItem('physics-calculator-landing-language-v1','invalid')");
@@ -120,8 +152,15 @@ try {
     assert.equal(await evaluate('document.documentElement.lang'),'de','Offline language preference is retained');
     assert.equal(await evaluate("getComputedStyle(document.querySelector('.hero')).display"),'grid');
     await language('en');
-    await click('.hero-actions .button',true);await ready('#math-expression:not([hidden])');
-    assert.equal(await evaluate("PhysicsEngine.evaluate('2+2').value"),4);
+    await click('[data-demo="units"]',true);
+    await click('.demo-submit',true);await ready('#math-expression:not([hidden])');
+    assert.equal(await evaluate('document.querySelector("#expression").value'),'532 nm eq eV');
+    assert.match(await evaluate('document.querySelector("#mobile-result-value").textContent'),/2\.33053/);
+    await call('Page.navigate',{url:new URL('guide.html',origin).href});await ready('.guide-page h1');
+    assert.ok(await evaluate(`Promise.all([...document.querySelectorAll(".guide-page img")].map(image=>{
+        image.loading='eager';
+        return image.decode();
+    })).then(()=>true)`),'Illustrated guide works offline');
     console.log('PASS cached landing page, language switching and calculator navigation work offline');
     assert.deepEqual(errors,[],'No JavaScript exceptions');
 } finally {

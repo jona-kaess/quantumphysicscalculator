@@ -3,80 +3,99 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#171b22">
-    <title>Calculator guide</title>
-    <link rel="stylesheet" href="assets/css/styles.css?v=f85e5f5c9793">
+    <meta name="theme-color" content="#101720">
+    <title>Calculator quick start · Physics Calc</title>
+    <link rel="stylesheet" href="assets/css/styles.css?v=4768cf0f2b89">
 </head>
 <body>
-<main class="container guide-page">
-    <a href="index.html">← Back to calculator</a>
-    <h1>Calculator guide</h1>
-    <p>Enter an expression. Edit the formula directly in math mode. Constants such as <code>hbar</code> appear as ℏ, powers and indices are typeset, and fractions have editable numerators and denominators. Your result updates as you type. Open <strong>Units &amp; details</strong> for the formatted expression, conversions and constants.</p>
+<main class="guide-page">
+    <header class="guide-header">
+        <a href="landing.html"><img src="assets/logo.svg?v=9d0ec5530336" alt="" width="32" height="32"> Physics Calc</a>
+        <a class="guide-button" href="index.html">Open calculator <span aria-hidden="true">↗</span></a>
+    </header>
 
-    <h2>Make room for your calculation</h2>
-    <p>The main screen stays in place while the calculator keyboard is open. Switch between its <strong>123</strong> and <strong>abc</strong> tabs to enter numbers or names. Long formulas stay inside the editor; scroll inside it when needed, or use <strong>Expand</strong> for more editing space. Tap <strong>Collapse</strong> to bring the live result back. <strong>Done</strong> dismisses the keyboard. The next-suggestions arrow shows more matches without moving the page. The bottom bar opens searchable constants, units, functions and examples when the keyboard is closed.</p>
+    <section class="guide-hero" aria-labelledby="guide-title">
+        <div>
+            <h1 id="guide-title">Calculator quick start</h1>
+            <p>Type a formula with units and constants. The answer updates as you type.</p>
+            <dl class="guide-example">
+                <dt>Try this</dt>
+                <dd><code>k_B * 300 K</code></dd>
+            </dl>
+            <p>Type a name to get suggestions, or use <strong>Constants</strong>, <strong>Units</strong> and <strong>Functions</strong> in the toolbar.</p>
+        </div>
+        <img src="assets/images/guide-expression.png?v=5e8c2076ab98" alt="The calculator shows k B times 300 kelvin and a result of about 25.85 millielectronvolts." width="720" height="350">
+    </section>
 
-    <h2>Fractions and symbols</h2>
-    <p>Tap the <strong>a/b</strong> key or press <kbd>/</kbd> to move the preceding term into the numerator and select the denominator. Numbers, units, constants and adjacent coefficients are included, for example <code>5 GHz / 2</code> and <code>hbar / 2</code>. With no preceding term, both fraction fields start empty. On a physical keyboard, <kbd>*</kbd> inserts multiplication. Enter the numerator, then use <strong>⇥</strong> to move to the denominator. Arrow keys and tapping the formula let you move through nested fractions and powers. You can also type <code>frac(1+2,3+3)</code> or paste LaTeX such as <code>\frac{1+2}{3+3}</code>. Complete constant and unit names are rendered as mathematical symbols automatically, just like choosing a suggestion. Function names such as <code>sin(</code> become upright, colored operators; <code>sqrt(</code> opens a root. You can keep typing a longer name such as <code>GHz</code> or <code>sinh</code> without confirming a suggestion; <code>hbar</code>, <code>k_B</code> and <code>mu_B</code> retain their existing physical meanings.</p>
+    <section class="guide-tasks" aria-labelledby="tasks-title">
+        <h2 id="tasks-title">Common tasks</h2>
+        <div class="guide-steps">
+            <article class="guide-step">
+                <div>
+                    <h3>Convert units</h3>
+                    <p>Add <code>eq</code> and the target unit, or pick a unit under <strong>Units &amp; details</strong>.</p>
+                    <p class="guide-input"><code>1 m eq cm</code> <span aria-hidden="true">→</span> <code>100 cm</code></p>
+                </div>
+                <img src="assets/images/guide-conversion.png?v=58cf1ff8102c" alt="Result and units panel showing 100 centimetres and alternative units." width="461" height="325" loading="lazy">
+            </article>
+            <article class="guide-step">
+                <div>
+                    <h3>Make a fraction</h3>
+                    <p>Type <code>45</code>, put the cursor between the digits and press <kbd>/</kbd>. The 5 becomes the denominator.</p>
+                    <p class="guide-input"><code>4|5</code> <span aria-hidden="true">→</span> <code>4/5</code></p>
+                </div>
+                <img src="assets/images/guide-fraction.png?v=7561521069a6" alt="A stacked fraction with 4 above 5 and a result of 0.8." width="470" height="284" loading="lazy">
+            </article>
+            <article class="guide-step">
+                <div>
+                    <h3>Save a variable</h3>
+                    <p>Enter <code>a = 1 K</code> and press <kbd>Enter</kbd> or <strong>Set variable</strong>. It stays on this device.</p>
+                    <p class="guide-input"><code>2*a</code> <span aria-hidden="true">→</span> <code>2 K</code></p>
+                </div>
+                <img src="assets/images/guide-variable.png?v=6e282b38d5c1" alt="The variable a is green, with the Set variable button below the result." width="470" height="284" loading="lazy">
+            </article>
+        </div>
+    </section>
 
-    <h2>Settings</h2>
-    <p>Open <strong>⚙</strong> in the header to choose a decimal point or comma, automatic/decimal/scientific/engineering result formatting, 3–15 significant digits, automatic unit prefixes, the angle unit, and QWERTZ, QWERTY, AZERTY or Dvorak keyboards. Changes are saved on this device automatically. Display rounding never changes the precision used in calculations. With decimal comma, use <code>;</code> to separate function arguments, for example <code>pow(2;3)</code>.</p>
-
-    <h2>Calculate</h2>
-    <p>The expression editor is focused when the calculator opens, so you can start typing immediately.</p>
-    <ul>
-        <li><code>7/8</code>, <code>2*(3+4)</code>, <code>2^3</code> (or <code>2**3</code>), <code>5!</code>, <code>50%</code> and <code>mod(11,3)</code> work as expected.</li>
-        <li>Put the cursor between the digits of <code>45</code> and press <kbd>/</kbd> or the fraction key to make a fraction with 4 above 5. Adjacent constants, units and coefficients are moved together.</li>
-        <li>For scientific notation use uppercase <code>E</code>: <code>1E6</code> or <code>1E-3</code>. Lowercase <code>e</code> is the elementary charge; <code>euler</code> is Euler’s number.</li>
-        <li>For complex numbers use <code>i</code>, for example <code>(2+3i)*2</code>.</li>
-    </ul>
-
-    <h2>Units and constants</h2>
-    <ul>
-        <li>Write a unit next to a number: <code>10GHz</code>, <code>2 kg</code> or <code>3 m/s</code>. Prefixes such as <code>m</code>, <code>k</code>, <code>G</code>, <code>u</code>, <code>mu</code> and <code>µ</code> are supported.</li>
-        <li>Examples: <code>hbar * 25 GHz</code>, <code>k_B * 300 K</code> and <code>2 kg * 9.81 m / s^2</code>. Open <strong>Units &amp; details</strong> to inspect used constants and their values.</li>
-        <li>CGS units include centimetres (<code>cm</code>), grams (<code>g</code>), seconds (<code>s</code>), <code>dyn</code>, <code>erg</code>, <code>Ba</code>, <code>Gal</code>, <code>P</code>, <code>St</code>, <code>G</code> and <code>Mx</code>. CGS electromagnetic conventions differ; these magnetic units are converted to their SI equivalents.</li>
-        <li><code>Oe</code> is magnetic field strength, not flux density. Use <code>emu</code> for magnetic moment (erg/G) and <code>emu/cm^3</code> for volume magnetization. Other units include <code>abA</code>, <code>abV</code>, <code>statC</code>, <code>mAh</code>, <code>b</code>, <code>mb</code> and <code>Ci</code>.</li>
-        <li>Other examples include <code>1 in</code>, <code>1 gal_US</code>, <code>1 gal_UK</code>, <code>1 F</code>, <code>1 G</code> and <code>1 kcal</code>. US and UK volume units have separate names.</li>
-        <li>Dimensions must match when adding or subtracting. <code>5V / 10A</code> divides two quantities; <code>5V / 10 A</code> multiplies by A after division. Parentheses make the order explicit.</li>
-        <li>On a keyboard, use <kbd>Ctrl K</kbd> for constants, <kbd>Ctrl E</kbd> for units and <kbd>Ctrl Y</kbd> for functions. You can also type a name and select a suggestion; use ↑/↓ and Enter or Tab on a keyboard.</li>
-        <li>Tap ← to undo an expression edit or → to redo it. On a keyboard, use <kbd>Ctrl Z</kbd> and <kbd>Ctrl Shift Z</kbd>, or use Command instead of Ctrl on a Mac.</li>
-        <li>On a small screen, use <strong>123</strong> for math or <strong>abc</strong> to type names. In <strong>abc</strong>, tap Shift to get capital letters, math controls on the number row, and parentheses in place of − and +.</li>
-    </ul>
-
-    <h2>Choose an output unit</h2>
-    <p>Compound units work on either side of a conversion, including editable fractions: <code>gamma_e eq GHz/T</code>. The dimensions must match; incompatible quantities still produce a descriptive error.</p>
-    <ul>
-        <li>Open <strong>Units &amp; details</strong> and tap a unit card, or type <code>eq</code> or <code>=</code> followed by the desired unit: <code>1 m = cm</code>, <code>10 m / 2s eq km/h</code> or <code>hbar * 25 GHz eq meV</code>.</li>
-        <li>Energy equivalents work both ways: <code>1 eV eq GHz</code> and <code>1 GHz eq eV</code> use E = hν; <code>1 rad_s eq eV</code> uses E = ħω. The result shows the relation and constants. Ordinary <code>GHz</code> is a frequency; <code>GHz_energy</code>, <code>rad_s_energy</code>, <code>K_energy</code>, <code>T_energy</code> and <code>nm_energy</code> are energy equivalents in input.</li>
-        <li>The output selects readable SI prefixes automatically for base units; a prefix explicitly entered after <code>eq</code> is retained.</li>
-    </ul>
-
-    <h2>Functions and angles</h2>
-    <p>Use parentheses, for example <code>sqrt(9 m^2)</code>, <code>sin(90)</code> or <code>pow(2,3)</code>. Select <strong>Rad</strong> or <strong>Deg</strong> for trigonometric functions; explicit angles such as <code>sin(90 deg)</code> work in either mode.</p>
-    <p>Use <code>log(8,2)</code> to set the base (default 10), <code>erf(1)</code> for the real error function, <code>binom(5,2)</code> or <code>nCr(5,2)</code> for “5 choose 2”, and <code>|-1|</code> or <code>abs(-1)</code> for absolute value. With decimal comma, separate arguments with <code>;</code>.</p>
-    <p>Available functions: <code>sqrt</code>, <code>sin</code>, <code>cos</code>, <code>tan</code>, <code>asin</code>, <code>acos</code>, <code>atan</code>, <code>sinh</code>, <code>cosh</code>, <code>tanh</code>, <code>ln</code>, <code>log</code>, <code>exp</code>, <code>tenpow</code>, <code>abs</code>, <code>re</code>, <code>im</code>, <code>conj</code>, <code>arg</code>, <code>floor</code>, <code>ceil</code>, <code>factorial</code>, <code>mod</code>, <code>pow</code>, <code>recip</code> and <code>percent</code>.</p>
-
-    <h2>Variables</h2>
-    <p>Type <code>a = 1 K</code> and press Enter or select <strong>Set variable</strong>. Then use <code>a</code> in another expression, for example <code>2*a</code>. Variable names appear in green and in the suggestions. On the virtual keyboard, the <strong>abc</strong> tab has the <kbd>=</kbd> key.</p>
-    <p>Variables store the calculated value, including units, on this device. They survive closing and reopening the app. To update a value, assign it again. A definition such as <code>offset = 2*a</code> keeps the value calculated at the time, even if <code>a</code> changes later. Names are case-sensitive; units, constants and function names are reserved. Conversions such as <code>1 m = cm</code> still work.</p>
-
-    <h2>Special functions</h2>
-    <p>These offline, scalar functions follow a subset of the <a href="https://docs.scipy.org/doc/scipy/reference/special.html">SciPy special-function conventions</a> and use finite real, dimensionless inputs. Search <strong>Functions</strong> by name or abbreviation, or type the function directly:</p>
-    <ul>
-        <li><strong>Error functions and normal distribution:</strong> <code>erfc</code>, <code>erfcx</code>, <code>erfinv</code> (or <code>inverf</code>), <code>erfcinv</code>, <code>ndtr</code> (or <code>normcdf</code>, <code>Phi</code>), <code>ndtri</code> (or <code>norminv</code>), and <code>log_ndtr</code> (or <code>lognormcdf</code>). For example, <code>norminv(0.975)</code> is approximately 1.96.</li>
-        <li><strong>Gamma and beta:</strong> <code>gamma</code>, <code>gammaln</code> (or <code>lgamma</code>, <code>lngamma</code>), <code>gammasgn</code>, <code>rgamma</code>, <code>digamma</code>, <code>beta(a,b)</code>, and <code>betaln(a,b)</code> (or <code>lnbeta</code>). Beta functions require positive arguments. Use <code>digamma</code> for SciPy's <code>psi</code>; <code>psi</code> here is a pressure unit.</li>
-        <li><strong>Bessel and elliptic:</strong> <code>j0</code>, <code>j1</code>, <code>y0</code>, <code>y1</code> (also <code>J0</code>, <code>J1</code>, <code>Y0</code>, <code>Y1</code>), <code>ellipk(m)</code>, and <code>ellipe(m)</code>. Elliptic integrals take the parameter <em>m</em>, not the modulus <em>k</em>.</li>
-        <li><strong>Lambert W and sinc:</strong> <code>lambertw(x)</code> or <code>W0(x)</code> selects the principal branch; <code>lambertw(x,-1)</code> or <code>Wm1(x)</code> selects the other real branch. <code>sinc(x)</code> uses the normalized definition <code>sin(pi*x)/(pi*x)</code>, with value 1 at zero.</li>
-        <li><strong>Other numeric functions:</strong> <code>expit</code> (or <code>sigmoid</code>), <code>logit</code>, <code>log_expit</code> (or <code>logsigmoid</code>), <code>log1p</code>, <code>expm1</code>, <code>exprel</code>, <code>xlogy</code>, <code>xlog1py</code>, <code>entr</code>, <code>cbrt</code>, <code>exp2</code>, <code>exp10</code>, and <code>comb(n,k)</code> for integer combinations.</li>
-    </ul>
-
-    <h2>Temperatures</h2>
-    <p>Use <code>20 degC</code> or <code>68 degF</code> for absolute temperatures and <code>deltaC</code> or <code>deltaF</code> for differences. For example, <code>20 degC - 10 degC</code> gives a temperature difference. Absolute Celsius and Fahrenheit values cannot be multiplied or divided.</p>
-
-    <h2>Save and reuse</h2>
-    <p><strong>Copy LaTeX</strong> copies the expression as LaTeX. <strong>Save</strong> stores it and the selected result unit in this browser on this device. Open <strong>Saved</strong> in the header and select an expression to restore it, or choose <strong>Use result</strong> to append its result to the current expression. <strong>Clear</strong> clears the expression.</p>
-    <p><a href="index.html">← Back to calculator</a></p>
+    <section class="guide-reference" aria-labelledby="reference-title">
+        <h2 id="reference-title">Quick reference</h2>
+        <details>
+            <summary>Editing and keyboard shortcuts</summary>
+            <dl>
+                <dt>Undo / redo</dt><dd>Use ← / → above the expression, or <kbd>Ctrl Z</kbd> / <kbd>Ctrl Shift Z</kbd> (<kbd>⌘</kbd> on Mac).</dd>
+                <dt>Open a menu</dt><dd><kbd>Ctrl K</kbd> for constants, <kbd>Ctrl E</kbd> for units, <kbd>Ctrl Y</kbd> for functions.</dd>
+                <dt>Touch keyboard</dt><dd><strong>123</strong> for math, <strong>abc</strong> for names and <kbd>=</kbd>. Use <strong>⇥</strong> to move between fraction fields.</dd>
+                <dt>More space</dt><dd><strong>Expand</strong> gives the expression more room. <strong>Done</strong> closes the keyboard.</dd>
+            </dl>
+        </details>
+        <details>
+            <summary>Units, temperature and energy equivalents</summary>
+            <dl>
+                <dt>Numbers with units</dt><dd><code>10 GHz</code>, <code>2 kg</code>, <code>3 m/s</code>. Use parentheses to group a whole denominator.</dd>
+                <dt>Use <code>eq</code> with variables</dt><dd><code>a eq mK</code> converts <code>a</code>; <code>a = 3 K</code> assigns a new value.</dd>
+                <dt>Energy equivalents</dt><dd>Try <code>532 nm eq eV</code>. <strong>Units &amp; details</strong> shows the conversion relation and constants. Ordinary <code>GHz</code> is a frequency; <code>GHz_energy</code> is its energy equivalent.</dd>
+                <dt>Temperatures</dt><dd><code>20 degC</code> is an absolute temperature; <code>10 deltaC</code> is a difference. Use <code>deltaF</code> for Fahrenheit differences.</dd>
+                <dt>CGS magnetism</dt><dd><code>G</code> is magnetic flux density, <code>Oe</code> is field strength, and <code>emu</code> is magnetic moment.</dd>
+            </dl>
+        </details>
+        <details>
+            <summary>Number formats and functions</summary>
+            <dl>
+                <dt>Numbers</dt><dd><code>1E-3</code> for scientific notation, <code>2+3i</code> for complex numbers, and <code>euler</code> for Euler’s number.</dd>
+                <dt>Common functions</dt><dd><code>sqrt(9)</code>, <code>log(8,2)</code>, <code>binom(5,2)</code> and <code>|-1|</code>. Set <strong>Rad</strong> / <strong>Deg</strong> for trigonometry.</dd>
+                <dt>Special functions</dt><dd>Search <strong>Functions</strong> for names such as <code>gamma</code>, <code>erfc</code>, <code>normcdf</code>, <code>J0</code>, <code>ellipk</code> or <code>W0</code>. These <a href="https://docs.scipy.org/doc/scipy/reference/special.html">SciPy-style</a> functions use real, dimensionless inputs.</dd>
+                <dt>Decimal comma</dt><dd>Choose it in <strong>Settings</strong> and separate arguments with <kbd>;</kbd>: <code>pow(2;3)</code>.</dd>
+            </dl>
+        </details>
+        <details>
+            <summary>Saving and reusing a calculation</summary>
+            <dl>
+                <dt>Save</dt><dd>Save the expression and selected unit locally. Open <strong>Saved</strong> to restore it or choose <strong>Use result</strong>.</dd>
+                <dt>Copy LaTeX</dt><dd>Copy the equation as LaTeX. You can also paste LaTeX into the expression editor.</dd>
+                <dt>Variables</dt><dd>A new assignment overwrites a value. <code>offset = 2*a</code> saves the result at that moment; it does not change when <code>a</code> changes.</dd>
+            </dl>
+        </details>
+    </section>
 </main>
 </body>
 </html>

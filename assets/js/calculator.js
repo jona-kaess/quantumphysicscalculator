@@ -461,7 +461,13 @@
     syncViewport();
     $('expression-highlight').parentElement.classList.add('syntax-active');
     renderSaved();
-    highlightExpression();
-    refreshAnswer();
+    const incomingExpression=new URLSearchParams(location.hash.slice(1)).get('expression');
+    if(incomingExpression && incomingExpression.length<=240) {
+        input.value=incomingExpression;
+        update();
+    } else {
+        highlightExpression();
+        refreshAnswer();
+    }
     if(document.activeElement===document.body) input.focus({preventScroll:true});
 })();
