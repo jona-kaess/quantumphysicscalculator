@@ -113,3 +113,14 @@ test('assignments and colored variable references round trip through LaTeX',()=>
     assert.equal(math.fromLatex('a=1'),'a = 1');
     assert.equal(math.fromLatex('m=cm'),'m eq cm');
 });
+
+test('a variable immediately before a visual fraction remains a separate factor',()=>{
+    const variables={a:engine.variableValue(engine.evaluate('3 K'),'3 K')};
+    for(const factor of ['a',String.raw`\textcolor{#b9da84}{\mathrm{a}}`]) {
+        const source=math.fromLatex(factor+String.raw`\frac{a}{a}+1\,\mathrm{K}`);
+        assert.equal(source,'a frac(a,a)+1 K');
+        const result=engine.evaluate(source,'rad',variables);
+        assert.equal(result.value,4);
+        assert.deepEqual(result.dim,engine.dimensions.temperature);
+    }
+});

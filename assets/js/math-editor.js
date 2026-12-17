@@ -94,7 +94,11 @@
             if(latex[pos]===' ') pos++;
             if(symbols.has(command)) return ' '+symbols.get(command)+' ';
             if(['left','right','mleft','mright','big','Big','bigl','bigr','displaystyle','textstyle'].includes(command)) {if(latex[pos]==='.')pos++;return '';}
-            if(['frac','dfrac','tfrac'].includes(command)) {const numerator=group(),denominator=group();return `frac(${numerator},${denominator})`;}
+            if(['frac','dfrac','tfrac'].includes(command)) {
+                const numerator=group().trim(),denominator=group().trim();
+                // A fraction is a separate factor, even after an identifier.
+                return ` frac(${numerator},${denominator})`;
+            }
             if(['binom','dbinom','tbinom'].includes(command)) {const n=group(),k=group();return `binom(${n},${k})`;}
             if(command==='sqrt') {if(latex[pos]==='[')throw Error('Use a power for roots other than square roots.');return 'sqrt('+group()+')';}
             if(['mathrm','mathit','mathbf','mathsf','mathtt','operatorname','text','textnormal','mbox'].includes(command)) {const value=group();return value==='eq'?' eq ':value;}
@@ -417,7 +421,7 @@
             if(node.kind==='*')return node.implicit && isImplicitFactor(node.left) && isImplicitFactor(node.right);
             return !['+','-','/'].includes(node.kind);
         }
-        function fractionBoundary(position,direction) {
+        function fractionBoundary(position,direction,variables) {
             const depth=field.getElementInfo(position)?.depth || 0;
             let boundary=position;
             // Read only complete atoms in this branch, including macros and
@@ -430,7 +434,7 @@
                     if(atom.depth===depth && /^(?:[+*/=,\-]|eq)$/.test(fromLatex(atom.latex)))break;
                     if(info.depth!==depth || /^\\[;, :]/.test(atom.latex))continue;
                     const latex=field.getValue(Math.min(position,offset),Math.max(position,offset),'latex');
-                    if(isImplicitFactor(engine.parse(fromLatex(latex)).tree))boundary=offset;
+                    if(isImplicitFactor(engine.parse(fromLatex(latex),variables).tree))boundary=offset;
                 } catch { /* Partial macro or incomplete factor: try the next boundary. */ }
                 if(!info.latex && info.depth===depth)break;
             }
@@ -443,7 +447,8 @@
                 numerator=field.selection.ranges.map(([start,end])=>field.getValue(Math.min(start,end),Math.max(start,end),'latex')).join('');
             } else {
                 const position=field.position;
-                const start=fractionBoundary(position,-1),end=fractionBoundary(position,1);
+                const variables=getVariables();
+                const start=fractionBoundary(position,-1,variables),end=fractionBoundary(position,1,variables);
                 if(start<position)numerator=field.getValue(start,position,'latex');
                 if(end>position)denominator=field.getValue(position,end,'latex');
                 field.selection={ranges:[[start,end]],direction:'forward'};

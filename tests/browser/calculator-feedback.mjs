@@ -109,19 +109,25 @@ try {
             if(expression.startsWith('sin'))assert.match(s.latex,/#efc18d/);
         }
         console.log('PASS '+name+' direct symbols, SI prefixes and nested functions');
-        for(const symbol of ['hbar','GHz','5 GHz','k_B']) {
+        for(const symbol of ['hbar','GHz','5 GHz','k_B','a','2a']) {
             for(const mode of touch?['slash','button']:['slash']) {
                 await clear();await type(symbol);
                 if(mode==='button')await click('.qpc-fraction-key');else await type('/');
                 s=await state();assert.equal(s.incomplete,'true',name+' selected denominator '+JSON.stringify(s));
-                assert.match(s.latex,/\\frac/);
+                assert.match(s.value,/^frac\(.+,\)$/,JSON.stringify(s));
                 await type('2');s=await state();assert.equal(s.error,'',JSON.stringify(s));
-                const result=await evaluate(`(()=>{const actual=PhysicsEngine.evaluate(document.getElementById('expression').value),expected=PhysicsEngine.evaluate(${JSON.stringify('('+symbol+')/2')});return {value:actual.value,expected:expected.value,dim:actual.dim,expectedDim:expected.dim};})()`);
+                const result=await evaluate(`(()=>{
+                    const variables=JSON.parse(localStorage.getItem(${JSON.stringify(variablesKey)}));
+                    const actual=PhysicsEngine.evaluate(document.getElementById('expression').value,'rad',variables);
+                    const expected=PhysicsEngine.evaluate(${JSON.stringify('('+symbol+')/2')},'rad',variables);
+                    return {value:actual.value,expected:expected.value,dim:actual.dim,expectedDim:expected.dim};
+                })()`);
                 assert.equal(result.value,result.expected,name+' '+mode+' '+symbol+' denominator');assert.deepEqual(result.dim,result.expectedDim);
             }
         }
         for(const [text,left,expected] of [
-            ['45+6','4','frac(4,5)+6'],['4hbar3s','4hbar','frac(4hbar,3s)'],['4s3hbar','4s','frac(4s,3hbar)']
+            ['45+6','4','frac(4,5)+6'],['4hbar3s','4hbar','frac(4hbar,3s)'],
+            ['4s3hbar','4s','frac(4s,3hbar)'],['4a 3a','4a','frac(4a,3a)']
         ]) {
             for(const mode of touch?['slash','button']:['slash']) {
                 await clear();await type(text);
