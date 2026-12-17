@@ -192,15 +192,18 @@
             MathfieldElement.decimalSeparator=decimal;
             window.mathVirtualKeyboard.alphabeticLayout=layout;
             const fraction={latex:'\\frac{#?}{#?}',class:'qpc-fraction-key',command:['insert','\\frac{#@}{#?}',{selectionMode:'placeholder'}]};
-            const root={latex:'\\sqrt{#0}'};
+            const root={latex:'\\sqrt{#0}',class:'qpc-root-key'};
             const multiply={latex:'\\cdot',class:'qpc-multiply-key'};
             const power={label:'xⁿ',class:'qpc-power-key',insert:'^{#?}'};
             const pi={latex:'\\pi',insert:symbolLatex('pi','C')};
             const exponent={latex:'\\times10^{#?}',class:'qpc-exponent-key'};
             const hbar={label:'ℏ',insert:symbolLatex('hbar','C')};
+            const conversion={label:'eq',insert:'\\;\\operatorname{eq}\\;'};
+            // MathLive uses a bare comma between arguments and {,} for decimals.
+            // On abc, keep the argument key distinct in both decimal settings.
             const argumentSeparator={label:decimal===','?';':',',insert:','};
             const nextField={label:'⇥',class:'qpc-next-key',command:'moveToNextPlaceholder'};
-            const shiftedDigits=[fraction,root,multiply,power,exponent,pi,hbar,argumentSeparator,nextField,
+            const shiftedDigits=[fraction,root,multiply,power,exponent,pi,hbar,{label:';',insert:','},nextField,
                 {label:'⌄',tooltip:'Hide keyboard',command:'hideVirtualKeyboard'}];
             const letters=alphabeticRows[layout].map(row=>[...row].map(letter=>({
                 label:letter,key:letter,class:'hide-shift',shift:{label:letter.toUpperCase(),key:letter.toUpperCase()}
@@ -214,15 +217,17 @@
                     ['4','5','6',multiply,power,'('],
                     ['1','2','3','-',pi,')'],
                     ['0',{label:decimal,class:'qpc-decimal-key',command:'insertDecimalSeparator'},'+',exponent,'[left]','[right]'],
-                    [hbar,{label:'eq',insert:'\\;\\operatorname{eq}\\;'},argumentSeparator,nextField,{label:'⌫',command:'deleteBackward'},'[hide-keyboard]']
+                    [hbar,conversion,argumentSeparator,nextField,{label:'⌫',command:'deleteBackward'},'[hide-keyboard]']
                 ]
             },{
                 label:'abc',tooltip:'Letters and unit symbols',rows:[
                     [...'1234567890'].map((digit,index)=>({label:digit,insert:digit,class:'hide-shift',shift:shiftedDigits[index]})),
                     ...letters,
                     [{latex:'-',class:'hide-shift',shift:'('},{latex:'+',class:'hide-shift',shift:')'},
-                        {label:'=',insert:'='},{label:'_',key:'_'},{label:'|',insert:'|'},
-                        {label:decimal,command:'insertDecimalSeparator'},
+                        {label:'=',insert:'=',class:'hide-shift',shift:conversion},
+                        {label:'_',key:'_',class:'hide-shift',shift:{label:'!',insert:'!'}},
+                        {label:'|',insert:'|',class:'hide-shift',shift:{label:'%',insert:'\\%'}},
+                        {label:decimal,class:'qpc-abc-decimal',command:'insertDecimalSeparator'},
                         {label:'␣',insert:'\\;',width:2},'[left]','[right]']
                 ]
             }];

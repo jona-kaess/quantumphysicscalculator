@@ -48,6 +48,28 @@ async function tapKeyText(text) {
     const selector=await evaluate(`(()=>{const keys=[...document.querySelectorAll('.MLK__layer.is-visible .MLK__row > div')];const key=keys.find(e=>e.innerText.trim()===${JSON.stringify(text)});if(!key)throw Error('Missing key: '+${JSON.stringify(text)});return '#'+key.id;})()`);
     await click(selector);
 }
+async function checkAlphabeticKeys(decimal,shifted) {
+    const layout=await evaluate(`(()=>{
+        const rows=[...document.querySelectorAll('.MLK__layer.is-visible .MLK__row')];
+        const keys=rows.flatMap(row=>[...row.children]);
+        const icons=keys.map(key=>key.querySelector(':scope > svg')).filter(Boolean);
+        const center=e=>{const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2];};
+        return {
+            labels:keys.map(key=>key.innerText.trim()),
+            fits:keys.every(key=>{const r=key.getBoundingClientRect();return r.left>=-1 && r.right<=visualViewport.width+1;}),
+            centered:icons.length===4 && icons.every(icon=>center(icon).every((n,i)=>Math.abs(n-center(icon.parentElement)[i])<1)),
+            height:PhysicsMath.keyboardHeight()
+        };
+    })()`);
+    assert.equal(layout.labels.length,47);
+    assert.ok(layout.fits,'All abc keys fit the viewport');
+    assert.ok(layout.centered,'Shift, delete and arrow icons centered in their keys');
+    assert.deepEqual(layout.labels.filter(label=>label==='.' || label===','),[decimal]);
+    if(shifted) {
+        for(const label of ['!','%',';','eq','(',')','⇥'])assert.ok(layout.labels.includes(label),'Missing '+label);
+    } else assert.ok(!layout.labels.some(label=>/[∑±≠;]/.test(label)));
+    return layout.height;
+}
 async function screenshot(name) {const r=await call('Page.captureScreenshot',{format:'png'});await writeFile('/tmp/calculator-'+name+'.png',Buffer.from(r.data,'base64'));}
 async function geometry(label) {
     const failures=await evaluate(`(()=>{const v=visualViewport,bottom=v.offsetTop+v.height-(PhysicsMath.keyboardHeight()||0),bad=[];for(const selector of ['#math-expression','#mobile-result','#autocomplete-list:not([hidden])','#settings-button']){const e=document.querySelector(selector);if(!e || e.hidden || !e.getBoundingClientRect().height)continue;const r=e.getBoundingClientRect();if(r.top<v.offsetTop-1 || r.bottom>bottom+1 || r.right>v.width+1 || r.left<0)bad.push({selector,rect:r.toJSON(),bottom});}return bad;})()`);
@@ -236,15 +258,8 @@ try {
         if(touch) {
             await clear();await type('1m');
             await click('.MLK__layer.is-visible .MLK__toolbar [data-layer]');
-            const keyboardWidth=await evaluate(`(()=>{const rowKeys=[...document.querySelectorAll('.MLK__layer.is-visible .MLK__row > div')];return {
-                keys:rowKeys.map(key=>key.innerText.trim()),shiftHidden:[...document.querySelectorAll('.MLK__layer.is-visible .MLK__shift')].every(label=>getComputedStyle(label).display==='none'),fits:rowKeys.every(key=>{
-                    const r=key.getBoundingClientRect();return r.left>=-1 && r.right<=visualViewport.width+1;
-                })
-            };})()`);
-            assert.ok(keyboardWidth.fits,name+' alphabetic keyboard fits');
-            assert.ok(keyboardWidth.keys.includes('.'));
-            assert.ok(keyboardWidth.shiftHidden,name+' alternate Shift labels are hidden');
-            assert.ok(!keyboardWidth.keys.some(key=>/[∑±≠;,]/.test(key)),JSON.stringify(keyboardWidth));
+            const abcHeight=await checkAlphabeticKeys('.',false);
+            assert.ok(await evaluate("[...document.querySelectorAll('.MLK__layer.is-visible .MLK__shift')].every(label=>getComputedStyle(label).display==='none')"),name+' alternate Shift labels are hidden');
             await tapKeyText('=');
             assert.ok(await evaluate("!document.getElementById('autocomplete-list').hidden"),'The conversion key offers target units');
             await tapKeyText('c');await tapKeyText('m');
@@ -256,8 +271,25 @@ try {
             assert.equal((await state()).result,'1',name+' absolute-value key');
             await click('#clear-expression');await tapKeyText('1');
             const shift=await evaluate("'#'+document.querySelectorAll('.MLK__layer.is-visible .MLK__row')[3].firstElementChild.id");
-            await click(shift);await click(shift);await tapKeyText('2');
+            await click(shift);
+            assert.equal(await checkAlphabeticKeys('.',true),abcHeight);
+            await click(shift);await tapKeyText('2');
             assert.equal((await state()).value,'12',name+' second Shift tap cancels instead of locking');
+            await click(shift);await click('.MLK__layer.is-visible .warning');
+            assert.equal((await state()).value,'',name+' clear all');
+            await tapKeyText('5');await click(shift);await tapKeyText('!');
+            assert.equal((await state()).result,'120',name+' factorial');
+            await click(shift);await tapKeyText('%');
+            assert.equal((await state()).result,'1.2',name+' percent');
+            await click('#clear-expression');
+            for(const char of 'pow(2;3)') {
+                if('(;)'.includes(char))await click(shift);
+                await tapKeyText(char);
+            }
+            assert.equal((await state()).result,'8',name+' shifted argument separator');
+            await click('#clear-expression');await tapKeyText('1');await tapKeyText('m');
+            await click(shift);await tapKeyText('eq');await tapKeyText('c');await tapKeyText('m');
+            assert.equal((await state()).result,'100cm',name+' explicit conversion on abc');
             await click('#clear-expression');await tapKeyText('1');
             await click(shift);await tapKeyText('O');await tapKeyText('e');
             assert.equal((await state()).value,'1 Oe',name+' Shift types case-sensitive unit names');
@@ -286,6 +318,15 @@ try {
         s=await state();assert.equal(s.error,'',JSON.stringify(s));assert.match(s.result,/2,5.*10/);assert.match(s.latex,/\{,\}/);
         const decimalKey=await evaluate("mathVirtualKeyboard.normalizedLayouts[1].layers[0].rows.flat().filter(key=>key.command==='insertDecimalSeparator').map(key=>key.label)");
         assert.deepEqual(decimalKey,[',']);
+        if(touch) {
+            await clear();await click('.MLK__layer.is-visible .MLK__toolbar [data-layer]');
+            const height=await checkAlphabeticKeys(',',false);
+            await tapKeyText('1');await click('.MLK__layer.is-visible .shift');
+            assert.equal(await checkAlphabeticKeys(',',true),height);
+            await tapKeyText(',');await tapKeyText('5');
+            assert.equal((await state()).value,'1.5',name+' shifted decimal comma');
+            await click('.MLK__layer.is-visible .MLK__toolbar [data-layer]');
+        }
         if(name==='laptop') {
             for(const layout of ['azerty','qwerty','dvorak','qwertz']) {
                 await click('#settings-button');await evaluate(`(()=>{const e=document.getElementById('setting-keyboardLayout');e.value='${layout}';e.dispatchEvent(new Event('change',{bubbles:true}));})()`);

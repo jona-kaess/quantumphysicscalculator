@@ -246,5 +246,22 @@ code { color:var(--unit); overflow-wrap:anywhere; }
 }
 @media(forced-colors:active) { .syntax-active #expression { color:CanvasText; } .expression-highlight { display:none; } }
 .MLK__layer:has(.qpc-decimal-key) .MLK__rows { --keycap-width:min(78px,calc((100cqw - 40px)/6)); }
+/* MathLive adds both button padding and SVG margins, pushing icons down. */
+.ML__keyboard .MLK__rows > .MLK__row > :is(.action,.shift) { padding:0; align-items:center; justify-content:center; }
+.ML__keyboard .MLK__row > :is(.action,.shift) > svg { margin:0; }
+.ML__keyboard {
+    --keycap-background-hover:#354e68;
+    --keycap-secondary-background-hover:#415e79;
+}
+.MLK__rows:has(.qpc-abc-decimal) .MLK__row .shift.is-active { background:var(--unit); color:var(--bg); }
+.MLK__rows:has(.qpc-abc-decimal) .MLK__row .action.warning { background:#943549; color:#fff; }
+.MLK__rows:has(.qpc-abc-decimal) > .MLK__row:is(:first-child,:last-child) {
+    --_keycap-text:var(--accent);
+    --_keycap-background:#263b51;
+}
+.MLK__row .qpc-abc-decimal { color:var(--unit); font-size:1.35em; font-weight:600; }
+.MLK__rows:has(.qpc-abc-decimal) .qpc-root-key { font-size:min(1em,4.4cqw); }
+.MLK__rows:has(.qpc-abc-decimal) .qpc-exponent-key { font-size:min(1em,3.7cqw); }
+.MLK__rows:has(.qpc-abc-decimal) .qpc-fraction-key { font-size:min(1em,calc(var(--_keycap-height) * .4)); }
 /* MathLive's keyboard reset can give invisible tooltips pointer-events: all. */
 .ML__keyboard [data-tooltip]::after { pointer-events:none !important; }
