@@ -123,19 +123,19 @@
         if(!U[short] && !constants[short]) legacyAliases[short]=symbol;
     }
     for(const [symbol,constant] of Object.entries(constants)) if(!constant.source) constant.source=symbol==='pi'?'Mathematical constant':'SciPy 1.14.1 / CODATA 2018';
-    const FUNCTIONS={frac:'Fraction (numerator, denominator)',sqrt:'Square root',sin:'Sine',cos:'Cosine',tan:'Tangent',asin:'Inverse sine',acos:'Inverse cosine',atan:'Inverse tangent',sinh:'Hyperbolic sine',cosh:'Hyperbolic cosine',tanh:'Hyperbolic tangent',ln:'Natural logarithm',log:'Logarithm (x, optional base; default 10)',exp:'Exponential',abs:'Absolute value |x|',re:'Real part',im:'Imaginary part',Re:'Real part',Im:'Imaginary part',conj:'Complex conjugate',arg:'Complex argument',Arg:'Complex argument',floor:'Round down',ceil:'Round up',factorial:'Factorial',binom:'Binomial coefficient (n, k)',nCr:'Binomial coefficient (n, r)',mod:'Remainder (two arguments)',pow:'Power (two arguments)',recip:'Reciprocal',percent:'Percentage',tenpow:'10 to the power'};
-    FUNCTIONS.comb='Binomial coefficient (n, k; integers)';
+    const FUNCTIONS={frac:'Fraction (numerator; denominator)',sqrt:'Square root',sin:'Sine',cos:'Cosine',tan:'Tangent',asin:'Inverse sine',acos:'Inverse cosine',atan:'Inverse tangent',sinh:'Hyperbolic sine',cosh:'Hyperbolic cosine',tanh:'Hyperbolic tangent',ln:'Natural logarithm',log:'Logarithm (x; optional base, default 10)',exp:'Exponential',abs:'Absolute value |x|',re:'Real part',im:'Imaginary part',Re:'Real part',Im:'Imaginary part',conj:'Complex conjugate',arg:'Complex argument',Arg:'Complex argument',floor:'Round down',ceil:'Round up',factorial:'Factorial',binom:'Binomial coefficient (n; k)',nCr:'Binomial coefficient (n; r)',mod:'Remainder (two arguments)',pow:'Power (two arguments)',recip:'Reciprocal',percent:'Percentage',tenpow:'10 to the power'};
+    FUNCTIONS.comb='Binomial coefficient (n; k) for integers';
     const functionArity={frac:2,mod:2,pow:2,binom:2,nCr:2,comb:2};
     for(const [name,definition] of Object.entries(specialFunctions)) {
         FUNCTIONS[name]=definition.description;
         if(definition.minArgs>1) functionArity[name]=definition.minArgs;
     }
     const functionParameters={
-        frac:'numerator, denominator', log:'x[, base]', lambertw:'x[, branch]',
-        pow:'base, exponent', mod:'dividend, divisor', beta:'a, b', betaln:'a, b', lnbeta:'a, b',
-        binom:'n, k', comb:'n, k', nCr:'n, r'
+        frac:'numerator; denominator', log:'x[; base]', lambertw:'x[; branch]',
+        pow:'base; exponent', mod:'dividend; divisor', beta:'a; b', betaln:'a; b', lnbeta:'a; b',
+        binom:'n; k', comb:'n; k', nCr:'n; r'
     };
-    const functionSignature=name=>`${name}(${functionParameters[name] ?? (functionArity[name]===2?'x, y':'x')})`;
+    const functionSignature=name=>`${name}(${functionParameters[name] ?? (functionArity[name]===2?'x; y':'x')})`;
     const postfixFunctions={'!':'factorial','%':'percent'};
     const functionOperatorLatex=name=>`\\operatorname{${name.replaceAll('_','\\_')}}`;
     const same=(a,b)=>a.every((v,i)=>Math.abs(v-b[i])<1e-10);
@@ -165,7 +165,9 @@
             if(num) { result.push({type:'number',value:num[0],start:i,end:i+num[0].length}); i+=num[0].length; continue; }
             if(ident) { result.push({type:'name',value:ident[0],start:i,end:i+ident[0].length}); i+=ident[0].length; continue; }
             if(rest.startsWith('**')) {result.push({type:'^',value:'^',start:i,end:i+2}); i+=2; continue;}
-            if('+-*/^(),!%|'.includes(text[i])) {result.push({type:text[i],value:text[i],start:i,end:i+1}); i++; continue;}
+            // Old saved expressions used commas between arguments.
+            const op=text[i]===','?';':text[i];
+            if('+-*/^();!%|'.includes(op)) {result.push({type:op,value:op,start:i,end:i+1}); i++; continue;}
             throw Error(`Unexpected character “${text[i]}”.`);
         }
         return result;
@@ -180,7 +182,7 @@
             if(t.type==='name' && Object.hasOwn(FUNCTIONS,t.value)) {
                 if(!peek()||take().type!=='(') throw Error(`Use ${t.value}(...) with parentheses.`);
                 usedFunctions.add(t.value);
-                const args=[add()]; while(peek()?.type===',') {take(); args.push(add());}
+                const args=[add()]; while(peek()?.type===';') {take(); args.push(add());}
                 if(!peek()||take().type!==')') throw Error('Missing closing parenthesis.');
                 return {kind:'function',name:({Re:'re',Im:'im',Arg:'arg'})[t.value]||t.value,args};
             }
@@ -350,7 +352,7 @@
     function latex(n) {
         if(n.kind==='imaginary') return 'i';
         if(n.kind==='euler') return '\\mathrm{e}';
-        if(n.kind==='function') { const args=n.args.map(latex); if(n.name==='frac') return `\\frac{${args[0]}}{${args[1]}}`; if(n.name==='sqrt') return `{\\color{brown}\\sqrt{{\\color{black}${args[0]}}}}`; if(n.name==='abs') return `{\\color{brown}\\left|{\\color{black}${args[0]}}\\right|}`; return `{\\color{brown}${functionOperatorLatex(n.name)}\\left({\\color{black}${args.join(', ')}}\\right)}`; }
+        if(n.kind==='function') { const args=n.args.map(latex); if(n.name==='frac') return `\\frac{${args[0]}}{${args[1]}}`; if(n.name==='sqrt') return `{\\color{brown}\\sqrt{{\\color{black}${args[0]}}}}`; if(n.name==='abs') return `{\\color{brown}\\left|{\\color{black}${args[0]}}\\right|}`; return `{\\color{brown}${functionOperatorLatex(n.name)}\\left({\\color{black}${args.join('; ')}}\\right)}`; }
         if(n.kind==='postfix') return `{${latex(n.child)}}${n.op==='%'?'\\%':'!'}`;
         if(n.kind==='number') {const parts=n.text.split('E'); return parts.length===2?`${parts[0]}\\times 10^{${Number(parts[1])}}`:n.text;}
         if(n.kind==='unit') {

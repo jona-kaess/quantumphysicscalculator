@@ -217,7 +217,7 @@
                 `{\\color{${engine.variableColor}}${engine.variableSymbolLatex(currentAssignment.name)}} = `:'';
             currentLatex=definition+result.latex; $('calculator-error').textContent=''; panel.hidden=false; $('expression-preview').hidden=false;
             const preview=currentConversion?(currentConversion.sourceReciprocal?`${currentConversion.sourceFactor}{${result.latex}}`:`${currentConversion.sourceFactor} \\cdot \\left(${result.latex}\\right)`):result.latex;
-            renderMath($('expression-preview'),definition+preview);
+            renderMath($('expression-preview'),PhysicsMath.decimalLatex(definition+preview,preferences.decimalSeparator));
             showFunctions(result.usedFunctions);
             currentInputPrefixes=result.usedPrefixes; showInputPrefixes();
             $('dimension-tag').textContent=engine.dimensionName(currentResult.dim);
@@ -389,7 +389,7 @@
             try {
                 const [expression,target]=engine.splitConversion(item.expression);
                 const suffix=target?`\\;\\mathrm{eq}\\;${engine.formatExpression(target)}`:'';
-                renderMath(formula,engine.formatExpression(expression,variables)+suffix);
+                renderMath(formula,PhysicsMath.decimalLatex(engine.formatExpression(expression,variables)+suffix,preferences.decimalSeparator));
             } catch { /* Keep the original text for entries that cannot be parsed. */ }
             try {
                 const saved=savedResult(item); resultDisplay.className='saved-result'; renderMath(resultDisplay,`= ${saved.tex}`);

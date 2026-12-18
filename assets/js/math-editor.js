@@ -47,11 +47,15 @@
             if(node.name==='frac') return `\\frac{${args[0]}}{${args[1]}}`;
             if(node.name==='sqrt') return `\\sqrt{${args[0]}}`;
             if(node.name==='abs') return `\\left|${args[0]}\\right|`;
-            return `${functionNameLatex(node.name)}\\left(${args.join(',')}\\right)`;
+            return `${functionNameLatex(node.name)}\\left(${args.join(';')}\\right)`;
         }
         if(node.kind==='/') return `\\frac{${nodeLatex(node.left)}}{${nodeLatex(node.right)}}`;
         if(node.kind==='^') return `{${nodeLatex(node.left)}}^{${nodeLatex(engine.ungroup(node.right))}}`;
         return nodeLatex(node.left)+(node.kind==='*'?(node.implicit?'\\,':'\\cdot '):node.kind)+nodeLatex(node.right);
+    }
+    function decimalLatex(latex,separator) {
+        // A color group may end between the decimal mark and the next digit.
+        return separator===','?latex.replace(/\.(?=\d)|(\d)\./g,'$1{,}'):latex;
     }
     function toLatex(source,options={}) {
         if(!source.trim()) return '';
@@ -59,7 +63,7 @@
         if(assignment) return variableLatex(assignment.name)+' = '+toLatex(assignment.expression,options);
         const [expression,target]=engine.splitConversion(source);
         if(target!==null) return toLatex(expression,options)+'\\;\\operatorname{eq}\\;'+toLatex(target,options);
-        try {const latex=nodeLatex(engine.parse(source,options.variables).tree);return options.decimalSeparator===','?latex.replace(/\.(?=\d)/g,'{,}'):latex;}
+        try {return decimalLatex(nodeLatex(engine.parse(source,options.variables).tree),options.decimalSeparator);}
         catch {return source.replaceAll('\\','\\backslash ').replaceAll('*','\\cdot ').replaceAll('%','\\%');}
     }
     // Parse the editor's LaTeX into the calculator's existing, persistent syntax.
@@ -86,7 +90,7 @@
                 return /^[-+]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(value)?'^'+value+' ':'^('+value+')';
             }
             if(c==='_') return '_'+group().replace(/[()\s]/g,'');
-            if(c!=='\\') return ({'−':'-','×':'*','÷':'/','⁄':'/','ℏ':'hbar','π':'pi','α':'alpha','µ':'mu',';':',','=':' = '})[c]||c;
+            if(c!=='\\') return ({'−':'-','×':'*','÷':'/','⁄':'/','ℏ':'hbar','π':'pi','α':'alpha','µ':'mu',',':'.','=':' = '})[c]||c;
             const match=latex.slice(pos).match(/^[A-Za-z]+/);
             if(!match) {const escaped=latex[pos++]||'';return [',',';',':',' ','!'].includes(escaped)?(escaped==='!'?'':' '):escaped;}
             const command=match[0];pos+=command.length;
@@ -97,9 +101,9 @@
             if(['frac','dfrac','tfrac'].includes(command)) {
                 const numerator=group().trim(),denominator=group().trim();
                 // A fraction is a separate factor, even after an identifier.
-                return ` frac(${numerator},${denominator})`;
+                return ` frac(${numerator};${denominator})`;
             }
-            if(['binom','dbinom','tbinom'].includes(command)) {const n=group(),k=group();return `binom(${n},${k})`;}
+            if(['binom','dbinom','tbinom'].includes(command)) {const n=group(),k=group();return `binom(${n};${k})`;}
             if(command==='sqrt') {if(latex[pos]==='[')throw Error('Use a power for roots other than square roots.');return 'sqrt('+group()+')';}
             if(['mathrm','mathit','mathbf','mathsf','mathtt','operatorname','text','textnormal','mbox'].includes(command)) {const value=group();return value==='eq'?' eq ':value;}
             if(['textcolor','colorbox','class','htmlClass','htmlData'].includes(command)) {group();return group();}
@@ -199,11 +203,9 @@
             const exponent={latex:'\\times10^{#?}',class:'qpc-exponent-key'};
             const hbar={label:'ℏ',insert:symbolLatex('hbar','C')};
             const conversion={label:'eq',insert:'\\;\\operatorname{eq}\\;'};
-            // MathLive uses a bare comma between arguments and {,} for decimals.
-            // On abc, keep the argument key distinct in both decimal settings.
-            const argumentSeparator={label:decimal===','?';':',',insert:','};
+            const argumentSeparator={label:';',insert:';'};
             const nextField={label:'⇥',class:'qpc-next-key',command:'moveToNextPlaceholder'};
-            const shiftedDigits=[fraction,root,multiply,power,exponent,pi,hbar,{label:';',insert:','},nextField,
+            const shiftedDigits=[fraction,root,multiply,power,exponent,pi,hbar,argumentSeparator,nextField,
                 {label:'⌄',tooltip:'Hide keyboard',command:'hideVirtualKeyboard'}];
             const letters=alphabeticRows[layout].map(row=>[...row].map(letter=>({
                 label:letter,key:letter,class:'hide-shift',shift:{label:letter.toUpperCase(),key:letter.toUpperCase()}
@@ -334,7 +336,7 @@
             catch(error) {source='';field.dataset.parseError=error.message;}
             // MathLive can restore a fraction with an empty branch rather than
             // the visible placeholder that was there before typing.
-            field.dataset.incomplete=String(/\\placeholder(?:\{|\[)/.test(field.value) || /\bfrac\(\s*,|,\s*\)/.test(source));
+            field.dataset.incomplete=String(/\\placeholder(?:\{|\[)/.test(field.value) || /\bfrac\(\s*;|;\s*\)/.test(source));
             input.value=source;
             input.setSelectionRange(source.length,source.length);
             input.dispatchEvent(new Event('input',{bubbles:true}));
@@ -418,7 +420,7 @@
             else if(item.symbol==='sqrt')tex=`\\sqrt{${argument}}`;
             else if(item.symbol==='frac')tex=`\\frac{${argument}}{#?}`;
             else if(item.symbol==='abs')tex=`\\left|${argument}\\right|`;
-            else if(item.type==='function')tex=`${functionNameLatex(item.symbol)}\\left(${argument}${!item.typed && engine.functionArity[item.symbol]===2?',#?':''}\\right)`;
+            else if(item.type==='function')tex=`${functionNameLatex(item.symbol)}\\left(${argument}${!item.typed && engine.functionArity[item.symbol]===2?';#?':''}\\right)`;
             else tex=item.symbol==='euler'?'\\operatorname{euler}':item.symbol;
             field.insert(tex,{format:'latex',selectionMode:'placeholder',focus:true});captured=null;readField();
         }
@@ -436,7 +438,7 @@
                 if(info.depth<depth || (!info.latex && info.depth===depth && direction>0))break;
                 const atom=direction<0?field.getElementInfo(offset+1):info;
                 try {
-                    if(atom.depth===depth && /^(?:[+*/=,\-]|eq)$/.test(fromLatex(atom.latex)))break;
+                    if(atom.depth===depth && /^(?:[+*/=;\-]|eq)$/.test(fromLatex(atom.latex)))break;
                     if(info.depth!==depth || /^\\[;, :]/.test(atom.latex))continue;
                     const latex=field.getValue(Math.min(position,offset),Math.max(position,offset),'latex');
                     if(isImplicitFactor(engine.parse(fromLatex(latex),variables).tree))boundary=offset;
@@ -521,10 +523,11 @@
                     insertItem({type:'function',symbol:range.word,typed:true},{mathStart:range.start,mathEnd:range.end});return;
                 }
             }
-            if(['*','/',';'].includes(event.key)) {
+            if(['*','/',';',','].includes(event.key)) {
                 event.preventDefault();event.stopImmediatePropagation();
                 if(event.key==='/')insertFraction();
-                else {field.insert(event.key==='*'?'\\cdot ':',',{format:'latex',focus:true});readField();}
+                else if(event.key===',')field.executeCommand('insertDecimalSeparator');
+                else {field.insert(event.key==='*'?'\\cdot ':';',{format:'latex',focus:true});readField();}
             }
         },true);
         field.setValue(toLatex(source,{...preferences,variables:getVariables()}),{silenceNotifications:true});
@@ -534,7 +537,7 @@
             const keyboardChanged=preferences.decimalSeparator!==next.decimalSeparator || preferences.keyboardLayout!==next.keyboardLayout;
             preferences=next;
             if(keyboardChanged)configureKeyboard();
-            if(preferences.decimalSeparator===',')latex=latex.replace(/\.(?=\d)/g,'{,}');
+            latex=decimalLatex(latex,preferences.decimalSeparator);
             if(latex===original)return;
             // A modal restores the keyboard sink asynchronously. Avoid replacing
             // its selection during that transfer, or overwriting newer edits.
@@ -559,5 +562,5 @@
         const viewport=window.visualViewport;
         return Math.ceil((viewport?.offsetTop || 0)+(viewport?.height || window.innerHeight)-top);
     }
-    return {toLatex,fromLatex,symbolLatex,macros,attach,keyboardHeight};
+    return {toLatex,fromLatex,decimalLatex,symbolLatex,macros,attach,keyboardHeight};
 });

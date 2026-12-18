@@ -5,7 +5,7 @@ const math=require('../../assets/js/math-editor.js');
 const close=(a,b)=>assert.ok(Math.abs(a-b)<=Math.max(1e-300,Math.abs(b)*1e-12),`${a} != ${b}`);
 
 test('math editor round trips expressions without changing physics',()=>{
-    const cases=['hbar * 10 GHz','7/8','frac(1+2,3+3)','frac(1,frac(2,3))','sqrt(9 m^2)',
+    const cases=['hbar * 10 GHz','7/8','frac(1+2;3+3)','frac(1,frac(2,3))','sqrt(9 m^2)',
         'sin(pi/2)','2**3**2','1E6 + 2E-3','(2+3i)*2','5V / 10A','5V / 10 A',
         '20 degC - 10 degC','mu_B * 1 T','k_B * 300 K','1 fF/m^2','-2^2'];
     for(const source of cases) {
@@ -27,11 +27,11 @@ test('all constants and units have stable distinct editor symbols',()=>{
     assert.notEqual(math.toLatex('F'),math.toLatex('F_const'));
 });
 test('standard LaTeX fractions, powers and constants are accepted',()=>{
-    assert.equal(math.fromLatex('\\frac{1+2}{3+3}'),'frac(1+2,3+3)');
+    assert.equal(math.fromLatex('\\frac{1+2}{3+3}'),'frac(1+2;3+3)');
     close(engine.evaluate(math.fromLatex('\\hbar\\cdot 10\\,\\mathrm{GHz}')).value,engine.evaluate('hbar * 10 GHz').value);
     close(engine.evaluate(math.fromLatex('\\sqrt{9} + 2^{3}')).value,11);
     assert.equal(math.fromLatex('\\mu_B'),'mu_B');
-    assert.equal(math.fromLatex('\\frac{\\placeholder{}}{2}'),'frac(,2)');
+    assert.equal(math.fromLatex('\\frac{\\placeholder{}}{2}'),'frac(;2)');
     assert.throws(()=>math.fromLatex('\\unknown{1}'),/Unsupported math command/);
 });
 test('conversion suffixes survive mathematical editing',()=>{
@@ -50,7 +50,7 @@ test('new scientific functions and absolute-value delimiters survive editing',()
         close(engine.evaluate(output).value,engine.evaluate(source).value);
     }
     assert.equal(math.fromLatex('\\left\\lvert-1\\right\\rvert'),'|-1|');
-    assert.equal(math.fromLatex('\\binom{5}{2}'),'binom(5,2)');
+    assert.equal(math.fromLatex('\\binom{5}{2}'),'binom(5;2)');
 });
 
 test('legacy saved unit powers render without redundant parentheses',()=>{
@@ -95,8 +95,20 @@ test('symbol boundaries, decimal commas and compound conversion targets remain u
     close(engine.requestedConversion(engine.evaluate(expression),unit).value,engine.requestedConversion(engine.evaluate('gamma_e'),'GHz/T').value);
 });
 
+test('function separators stay distinct from both decimal marks',()=>{
+    for(const decimalSeparator of ['.',',']) {
+        const latex=math.toLatex('pow(1.5,2)',{decimalSeparator});
+        assert.ok(latex.includes(decimalSeparator===','?'1{,}5;2':'1.5;2'));
+        assert.equal(math.fromLatex(latex),'pow(1.5;2)');
+    }
+    assert.equal(math.fromLatex('pow(1,5;2)'),'pow(1.5;2)');
+    const styled=math.decimalLatex('pow(\\textcolor{#edf2f8}{1.}5;2)',',');
+    assert.ok(styled.includes('{1{,}}5;2'));
+    assert.equal(math.fromLatex(styled),'pow(1.5;2)');
+});
+
 test('special function names with underscores, digits and aliases survive the math editor round trip',()=>{
-    for(const expression of ['log_ndtr(-3)','log_expit(-8)','J0(0)','beta(2,3)','Wm1(-0.2)','normcdf(1)']) {
+    for(const expression of ['log_ndtr(-3)','log_expit(-8)','J0(0)','beta(2;3)','Wm1(-0.2)','normcdf(1)']) {
         assert.equal(math.fromLatex(math.toLatex(expression)),expression);
     }
 });
@@ -118,7 +130,7 @@ test('a variable immediately before a visual fraction remains a separate factor'
     const variables={a:engine.variableValue(engine.evaluate('3 K'),'3 K')};
     for(const factor of ['a',String.raw`\textcolor{#b9da84}{\mathrm{a}}`]) {
         const source=math.fromLatex(factor+String.raw`\frac{a}{a}+1\,\mathrm{K}`);
-        assert.equal(source,'a frac(a,a)+1 K');
+        assert.equal(source,'a frac(a;a)+1 K');
         const result=engine.evaluate(source,'rad',variables);
         assert.equal(result.value,4);
         assert.deepEqual(result.dim,engine.dimensions.temperature);

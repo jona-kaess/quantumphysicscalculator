@@ -8,10 +8,21 @@ test('function details identify nested calls, aliases and operator notation with
     const result=engine.evaluate('sqrt(abs(-4)) + |-5| + 3! + factorial(2) + 10% + J0(0) + Re(2+i)');
     assert.deepEqual(result.usedFunctions,['sqrt','abs','factorial','percent','J0','Re']);
     assert.deepEqual(engine.evaluate('3.2 km / 2 s').usedFunctions,[]);
-    assert.equal(engine.functionSignature('log'),'log(x[, base])');
-    assert.equal(engine.functionSignature('lambertw'),'lambertw(x[, branch])');
-    assert.equal(engine.functionSignature('xlogy'),'xlogy(x, y)');
+    assert.equal(engine.functionSignature('log'),'log(x[; base])');
+    assert.equal(engine.functionSignature('lambertw'),'lambertw(x[; branch])');
+    assert.equal(engine.functionSignature('xlogy'),'xlogy(x; y)');
     assert.match(engine.functions.J0,/Bessel J.*alias of j0/);
+});
+
+test('semicolon arguments work in nested calls and legacy saved commas still render as semicolons',()=>{
+    for(const expression of ['pow(log(8;2);2)','pow(log(8,2),2)']) {
+        const result=engine.evaluate(expression);
+        close(result.value,9);
+        assert.equal(result.latex.split(';').length,3);
+        assert.doesNotMatch(result.latex,/,/);
+    }
+    close(engine.evaluate('mod(5.5;2)').value,1.5);
+    assert.throws(()=>engine.evaluate('pow(2;3;4)'),/2 arguments/);
 });
 
 test('scientific calculator functions validate their arguments and preserve dimensions',()=>{

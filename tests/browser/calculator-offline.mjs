@@ -91,7 +91,7 @@ try {
     }
     await screenshot('2');
     assert.deepEqual(await evaluate("[...document.querySelectorAll('#function-list dt')].map(term=>term.textContent)"),
-        ['frac(numerator, denominator)']);
+        ['frac(numerator; denominator)']);
     await evaluate(`(() => {
         const input=document.querySelector('#expression');
         input.value='gamma(5) * sqrt(4 m^2) eq cm';

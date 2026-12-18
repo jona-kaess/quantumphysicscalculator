@@ -64,7 +64,7 @@ saved calculations and examples open in dialogs. Tap **Done** to dismiss the
 calculator keyboard and access the bottom navigation. The alphabetic tab retains
 the type-and-select workflow for constants, units and functions. Shift types
 capitals for case-sensitive symbols without displaying alternate symbols on the
-unshifted keys. Only the active decimal separator is shown on the alphabetic tab.
+unshifted keys. Both keyboards show only the selected decimal separator.
 Both physical `/` and the fraction key capture adjacent terms on either side
 of the cursor, including constants, units and coefficients. For example, press
 `/` between the digits of `45` to make the fraction 4 over 5. If there is no
@@ -76,8 +76,8 @@ prefixes can still be extended, for example `G` to `GHz` and `sin` to `sinh`.
 
 The gear button opens device-local settings for decimal point/comma, automatic,
 decimal, scientific or engineering result formatting, 3–15 significant digits,
-unit prefix scaling, angle mode and QWERTZ/QWERTY/AZERTY/Dvorak keyboards. With
-decimal comma, use `;` between function arguments. Saved expressions and internal
+unit prefix scaling, angle mode and QWERTZ/QWERTY/AZERTY/Dvorak keyboards. Use
+`;` between function arguments with either decimal separator. Saved expressions and internal
 calculation precision remain independent of display preferences.
 
 The calculator can be installed as a PWA through a compatible browser on HTTPS
@@ -226,10 +226,10 @@ Functions can be typed or inserted with **Ctrl+Y**: `sqrt`, `sin`, `cos`,
 `tan`, `asin`, `acos`, `atan`, `sinh`, `cosh`, `tanh`, `ln`, `log` (base 10),
 `exp`, `erf`, `abs`, `re`/`Re`, `im`/`Im`, `conj`, `arg`/`Arg`, `floor`, `ceil`,
 `factorial`, `binom`/`nCr`, `mod`, `pow`, `recip`, `percent`, and `tenpow`.
-Use `log(8,2)` for a logarithm to base 2, `erf(1)` for the real error function,
-`binom(5,2)` or `nCr(5,2)` for “5 choose 2”, and `|-1|` or `abs(-1)`
-for absolute value. With decimal comma, write `log(8;2)`. `mod(a,b)`
-uses the signed remainder, and `pow(a,b)` computes a power. Postfix `!` and
+Use `log(8;2)` for a logarithm to base 2, `erf(1)` for the real error function,
+`binom(5;2)` or `nCr(5;2)` for “5 choose 2”, and `|-1|` or `abs(-1)`
+for absolute value. `mod(a;b)`
+uses the signed remainder, and `pow(a;b)` computes a power. Postfix `!` and
 `%` are also supported. Factorials require integers from 0 to 170. Use `i` for
 the imaginary unit and `euler` for Euler's number; `e` remains the elementary
 charge. Complex arithmetic, roots, logarithms, and trigonometric/hyperbolic

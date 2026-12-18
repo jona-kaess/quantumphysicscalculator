@@ -32,7 +32,7 @@ async function type(text) {
     for(const char of text) {
         const code=/[a-z]/i.test(char)?'Key'+char.toUpperCase():/\d/.test(char)?'Digit'+char:char===' '?'Space':char==='/'?'Slash':char==='*'?'Digit8':char===','?'Comma':char==='.'?'Period':undefined;
         if(touchTyping && !['*','/',';',','].includes(char)) {await call('Input.insertText',{text:char});await pause(35);}
-        else if(touchTyping && char===',') {if(await evaluate("MathfieldElement.decimalSeparator===','"))await evaluate("document.getElementById('math-expression').executeCommand('insertDecimalSeparator')");else await tapKeyText(',');await pause(35);}
+        else if(touchTyping && (char===';' || char===','))await tapKeyText(char);
         else await key(char,code);
     }
     await pause(180);
@@ -47,6 +47,10 @@ async function click(selector) {
 async function tapKeyText(text) {
     const selector=await evaluate(`(()=>{const keys=[...document.querySelectorAll('.MLK__layer.is-visible .MLK__row > div')];const key=keys.find(e=>e.innerText.trim()===${JSON.stringify(text)});if(!key)throw Error('Missing key: '+${JSON.stringify(text)});return '#'+key.id;})()`);
     await click(selector);
+}
+async function checkNumericSeparators(decimal) {
+    const labels=await evaluate("[...document.querySelectorAll('.MLK__layer.is-visible .MLK__row > div')].map(key=>key.innerText.trim())");
+    assert.deepEqual(labels.filter(label=>['.',',',';'].includes(label)),[decimal,';']);
 }
 async function checkAlphabeticKeys(decimal,shifted) {
     const layout=await evaluate(`(()=>{
@@ -124,7 +128,8 @@ try {
             const expected=await evaluate(`PhysicsMath.symbolLatex(${JSON.stringify(symbol)},'${kind}').trim()`);
             assert.equal(s.latex.trim(),expected,name+' directly typed '+symbol);
         }
-        for(const [expression,value] of [['sin(0)',0],['sinh(0)',0],['sqrt(9)',3],['sqrt(sqrt(16))',2],['pow(2,3)',8],['frac(1,2)',0.5],['cos(pi)',-1]]) {
+        if(touch)await checkNumericSeparators('.');
+        for(const [expression,value] of [['sin(0)',0],['sinh(0)',0],['sqrt(9)',3],['sqrt(sqrt(16))',2],['pow(2;3)',8],['frac(1;2)',0.5],['cos(pi)',-1]]) {
             await clear();await type(expression);s=await state();assert.equal(s.error,'',JSON.stringify(s));
             assert.equal(await evaluate('PhysicsEngine.evaluate(document.getElementById("expression").value).value'),value,name+' typed '+expression);
             assert.ok(s.latex.includes('\\sqrt') || s.latex.includes('\\operatorname'),s.latex);
@@ -136,7 +141,7 @@ try {
                 await clear();await type(symbol);
                 if(mode==='button')await click('.qpc-fraction-key');else await type('/');
                 s=await state();assert.equal(s.incomplete,'true',name+' selected denominator '+JSON.stringify(s));
-                assert.match(s.value,/^frac\(.+,\)$/,JSON.stringify(s));
+                assert.match(s.value,/^frac\(.+;\)$/,JSON.stringify(s));
                 await type('2');s=await state();assert.equal(s.error,'',JSON.stringify(s));
                 const result=await evaluate(`(()=>{
                     const variables=JSON.parse(localStorage.getItem(${JSON.stringify(variablesKey)}));
@@ -148,8 +153,8 @@ try {
             }
         }
         for(const [text,left,expected] of [
-            ['45+6','4','frac(4,5)+6'],['4hbar3s','4hbar','frac(4hbar,3s)'],
-            ['4s3hbar','4s','frac(4s,3hbar)'],['4a 3a','4a','frac(4a,3a)']
+            ['45+6','4','frac(4;5)+6'],['4hbar3s','4hbar','frac(4hbar;3s)'],
+            ['4s3hbar','4s','frac(4s;3hbar)'],['4a 3a','4a','frac(4a;3a)']
         ]) {
             for(const mode of touch?['slash','button']:['slash']) {
                 await clear();await type(text);
@@ -227,7 +232,7 @@ try {
         assert.equal(lines.chunks,20);assert.ok(lines.rows>1);assert.ok(lines.intact);assert.ok(lines.fits);
         console.log('PASS '+name+' wraps at operators and keeps fractions and units together');
 
-        await clear();await type('12/');s=await state();assert.match(s.value,/^frac\(12,\)$/);await type('4');s=await state();assert.equal(s.error,'',JSON.stringify(s));assert.equal(s.result,'3');
+        await clear();await type('12/');s=await state();assert.match(s.value,/^frac\(12;\)$/);await type('4');s=await state();assert.equal(s.error,'',JSON.stringify(s));assert.equal(s.result,'3');
         await clear();await type('2*3');s=await state();assert.equal(s.error,'',JSON.stringify(s));assert.equal(s.result,'6');
         await clear();
         await evaluate(`(()=>{const input=document.getElementById('expression');
@@ -239,7 +244,7 @@ try {
         console.log('PASS '+name+' baseline digits stay out of the exponent');
         await clear();await type('gamma_e eq GHz/T');s=await state();assert.equal(s.error,'',JSON.stringify(s));assert.equal(s.incomplete,'false',JSON.stringify(s));assert.match(s.latex,/qpcC/);assert.ok(s.result,JSON.stringify(s));assert.ok(Number.isFinite(await evaluate(`PhysicsEngine.requestedConversion(PhysicsEngine.evaluate('gamma_e'),'frac(GHz,T)').value`)));assert.match(s.value,/eq/);
         console.log('PASS '+name+' fraction navigation, multiplication and composite unit conversion');
-        for(const [expression,value] of [['1m=cm','100cm'],['log(8,2)','3'],['erf(1)','0.842700793'],['binom(200,2)','19900'],['|-1|','1']]) {
+        for(const [expression,value] of [['1m=cm','100cm'],['log(8;2)','3'],['erf(1)','0.842700793'],['binom(200;2)','19900'],['|-1|','1']]) {
             await clear();await type(expression);
             s=await state();assert.equal(s.error,'',JSON.stringify(s));
             assert.equal(s.result,value,name+' '+expression);
@@ -287,6 +292,7 @@ try {
                 await tapKeyText(char);
             }
             assert.equal((await state()).result,'8',name+' shifted argument separator');
+            assert.match((await state()).latex,/2;3/);
             await click('#clear-expression');await tapKeyText('1');await tapKeyText('m');
             await click(shift);await tapKeyText('eq');await tapKeyText('c');await tapKeyText('m');
             assert.equal((await state()).result,'100cm',name+' explicit conversion on abc');
@@ -318,6 +324,11 @@ try {
         s=await state();assert.equal(s.error,'',JSON.stringify(s));assert.match(s.result,/2,5.*10/);assert.match(s.latex,/\{,\}/);
         const decimalKey=await evaluate("mathVirtualKeyboard.normalizedLayouts[1].layers[0].rows.flat().filter(key=>key.command==='insertDecimalSeparator').map(key=>key.label)");
         assert.deepEqual(decimalKey,[',']);
+        if(touch)await checkNumericSeparators(',');
+        await clear();await type('pow(1,5;2)');
+        s=await state();assert.equal(s.value,'pow(1.5;2)');assert.match(s.latex,/\{,\}.*;/);
+        assert.equal(await evaluate("document.getElementById('expression-preview').textContent.replace(/\\s/g,'')"),'pow(1,5;2)');
+        assert.match(s.result,/2,25.*10/);
         if(touch) {
             await clear();await click('.MLK__layer.is-visible .MLK__toolbar [data-layer]');
             const height=await checkAlphabeticKeys(',',false);
